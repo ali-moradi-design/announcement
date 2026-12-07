@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 
 import { useAnnouncementStore } from "@/entities/announcement";
-import { PublicationStatusBadge, usePublicationView } from "@/entities/publication";
+import { PublicationStatusBadge, usePublicationPhase } from "@/entities/publication";
 import type { IAnnouncement } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Button, Skeleton } from "@/shared/ui";
@@ -18,7 +18,7 @@ interface IItemProps {
 const AnnouncementListItem = ({ announcement, selected, onSelect }: IItemProps) => {
   // Each row reads its own publication state, so outcomes show up for every
   // announcement no matter which one is selected.
-  const { phase } = usePublicationView(announcement.id);
+  const phase = usePublicationPhase(announcement.id);
   return (
     <li>
       <button

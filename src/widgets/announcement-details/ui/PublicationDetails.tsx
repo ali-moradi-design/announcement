@@ -1,14 +1,39 @@
 import type { ReactNode } from "react";
 
 import {
-  type IOperationRecord,
   type IPublicationView,
   PHASE_META,
+  type PublicationPhase,
   PublicationStatusBadge,
+  usePublicationSelector,
 } from "@/entities/publication";
 import { formatDateTime, formatTime } from "@/shared/lib";
 
 import { needsFollowUp } from "@/features/refresh-publication";
+
+/**
+ * Exactly what the panel displays. Every field is a primitive or a reference that only
+ * changes with its content (snapshots and failures are replaced, never mutated), so the
+ * panel does not re-render when, for example, a status read merely starts.
+ */
+const toDisplayModel = ({ phase, current, attempts }: IPublicationView) => ({
+  phase,
+  operationId: current?.operationId ?? null,
+  snapshot: current?.snapshot ?? null,
+  notRecorded: current?.notRecorded ?? false,
+  publishFailure: current?.publish.failure ?? null,
+  checkFailed: current?.check.status === "failed",
+  checkFailure: current?.check.failure ?? null,
+  lastCheckedAt: current?.check.settledAt ?? null,
+  followingUp: current ? needsFollowUp(current) : false,
+  // Encoded as a string so an unchanged history compares equal.
+  earlierAttempts: attempts
+    .filter((attempt) => attempt !== current)
+    .map((attempt) => `${attempt.operationId} ${attempt.snapshot?.status ?? "unconfirmed"}`)
+    .join("\n"),
+});
+
+type DisplayModel = ReturnType<typeof toDisplayModel>;
 
 const Notice = ({ tone, children }: { tone: "warning" | "danger"; children: ReactNode }) => (
   <div
@@ -23,10 +48,9 @@ const Notice = ({ tone, children }: { tone: "warning" | "danger"; children: Reac
 );
 
 /** Explains the current situation in more detail than the one-line summary. */
-const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
-  const { phase, current } = view;
-  if (!current) return null;
-  const { snapshot, publish, check } = current;
+const PhaseExplanation = ({ model }: { model: DisplayModel }) => {
+  const { phase, snapshot, operationId } = model;
+  if (!operationId) return null;
 
   if (snapshot?.status === "published") {
     return (
@@ -54,7 +78,7 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
   if (phase === "unconfirmed") {
     return (
       <Notice tone="warning">
-        {current.notRecorded ? (
+        {model.notRecorded ? (
           <p>
             The service has no record of this attempt, so it never received it. Resending is safe:
             it reuses the same operation ID.
@@ -62,14 +86,14 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
         ) : (
           <>
             <p>
-              {publish.failure
-                ? `${publish.failure.message} The service may still have accepted the request.`
+              {model.publishFailure
+                ? `${model.publishFailure.message} The service may still have accepted the request.`
                 : "The outcome of this attempt has not been confirmed by the service yet."}
             </p>
-            {check.status === "failed" && (
+            {model.checkFailed && (
               <p className="mt-2">
-                The latest status check failed too ({check.failure?.message ?? "unknown error"}).
-                That is a temporary communication problem, not a rejection.
+                The latest status check failed too ({model.checkFailure?.message ?? "unknown error"}
+                ). That is a temporary communication problem, not a rejection.
               </p>
             )}
             <p className="mt-2">
@@ -82,12 +106,12 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
     );
   }
 
-  if (check.status === "failed" && needsFollowUp(current)) {
+  if (model.checkFailed && model.followingUp) {
     return (
       <Notice tone="warning">
         <p>
-          The latest status check failed ({check.failure?.message ?? "unknown error"}). This does
-          not change the publication. Retrying automatically.
+          The latest status check failed ({model.checkFailure?.message ?? "unknown error"}). This
+          does not change the publication. Retrying automatically.
         </p>
       </Notice>
     );
@@ -96,15 +120,12 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
   return null;
 };
 
-const AttemptHistory = ({
-  attempts,
-  current,
-}: {
-  attempts: IOperationRecord[];
-  current: IOperationRecord | null;
-}) => {
-  const earlier = attempts.filter((attempt) => attempt !== current);
-  if (earlier.length === 0) return null;
+const AttemptHistory = ({ encoded }: { encoded: string }) => {
+  if (!encoded) return null;
+  const earlier = encoded.split("\n").map((line) => {
+    const [operationId = "", status = "unconfirmed"] = line.split(" ");
+    return { operationId, phase: status as PublicationPhase };
+  });
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-slate-600 hover:text-slate-900">
@@ -113,7 +134,7 @@ const AttemptHistory = ({
       <ul className="mt-2 flex flex-col gap-2">
         {earlier.map((attempt) => (
           <li key={attempt.operationId} className="flex flex-wrap items-center gap-2">
-            <PublicationStatusBadge phase={attempt.snapshot?.status ?? "unconfirmed"} />
+            <PublicationStatusBadge phase={attempt.phase} />
             <span className="font-mono text-xs break-all text-slate-500">
               {attempt.operationId}
             </span>
@@ -124,42 +145,42 @@ const AttemptHistory = ({
   );
 };
 
-export const PublicationDetails = ({ view }: { view: IPublicationView }) => {
-  const { phase, current } = view;
-  const meta = PHASE_META[phase];
+export const PublicationDetails = ({ announcementId }: { announcementId: string }) => {
+  const model = usePublicationSelector(announcementId, toDisplayModel);
+  const meta = PHASE_META[model.phase];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <PublicationStatusBadge phase={phase} />
+        <PublicationStatusBadge phase={model.phase} />
         {/* Announced to screen readers whenever the state changes. */}
         <p aria-live="polite" className="text-sm text-slate-700">
           {meta.summary}
         </p>
       </div>
 
-      <PhaseExplanation view={view} />
+      <PhaseExplanation model={model} />
 
-      {current && (
+      {model.operationId && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs text-slate-500">
           <dt>Operation ID</dt>
-          <dd className="font-mono break-all">{current.operationId}</dd>
-          {current.snapshot && (
+          <dd className="font-mono break-all">{model.operationId}</dd>
+          {model.snapshot && (
             <>
               <dt>Submitted</dt>
-              <dd>{formatDateTime(current.snapshot.createdAt)}</dd>
+              <dd>{formatDateTime(model.snapshot.createdAt)}</dd>
             </>
           )}
-          {current.check.settledAt !== null && (
+          {model.lastCheckedAt !== null && (
             <>
               <dt>Last checked</dt>
-              <dd>{formatTime(current.check.settledAt)}</dd>
+              <dd>{formatTime(model.lastCheckedAt)}</dd>
             </>
           )}
         </dl>
       )}
 
-      <AttemptHistory attempts={view.attempts} current={current} />
+      <AttemptHistory encoded={model.earlierAttempts} />
     </div>
   );
 };

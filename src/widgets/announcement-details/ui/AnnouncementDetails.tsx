@@ -1,5 +1,4 @@
 import { useAnnouncementStore, useSelectedAnnouncement } from "@/entities/announcement";
-import { usePublicationView } from "@/entities/publication";
 import type { IAnnouncement } from "@/shared/api";
 import { Skeleton } from "@/shared/ui";
 
@@ -9,7 +8,6 @@ import { CheckStatusButton } from "@/features/refresh-publication";
 import { PublicationDetails } from "./PublicationDetails";
 
 const Details = ({ announcement }: { announcement: IAnnouncement }) => {
-  const view = usePublicationView(announcement.id);
   return (
     <article aria-labelledby="announcement-title" className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -33,7 +31,7 @@ const Details = ({ announcement }: { announcement: IAnnouncement }) => {
         <h3 id="publication-title" className="text-sm font-semibold text-slate-900">
           Publication
         </h3>
-        <PublicationDetails view={view} />
+        <PublicationDetails announcementId={announcement.id} />
         <div className="flex flex-wrap gap-2">
           <PublishButton announcementId={announcement.id} />
           <RetryPublishButton announcementId={announcement.id} />

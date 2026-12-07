@@ -2,20 +2,41 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { derivePublicationView } from "./derive-view";
-import { usePublicationStore } from "./store";
-import type { IOperationRecord, IPublicationView } from "./types";
+import { type PublicationStore, usePublicationStore } from "./store";
+import type { IOperationRecord, IPublicationView, PublicationPhase } from "./types";
+
+const NO_ATTEMPTS: readonly string[] = [];
+
+const viewOf = (state: PublicationStore, announcementId: string): IPublicationView =>
+  derivePublicationView({
+    attemptIds: state.attempts[announcementId] ?? NO_ATTEMPTS,
+    operations: state.operations,
+    historyStatus: state.history.status,
+  });
 
 /**
- * What one announcement should show, independent of which announcement is selected.
- *
- * The component subscribes only to this announcement's own operation records. Records
- * are replaced immutably, so `useShallow` sees a change only when one of *these*
- * records changes: a status update for another announcement does not re-render it.
+ * Subscribes to a *projection* of one announcement's view. The component re-renders
+ * only when the selected values change (shallow comparison), not on every store update:
+ * e.g. a status read that confirms the same phase does not re-render a list row.
+ * Select primitives or stable references (records, snapshots), not fresh arrays.
+ */
+export const usePublicationSelector = <T>(
+  announcementId: string,
+  select: (view: IPublicationView) => T,
+): T => usePublicationStore(useShallow((state) => select(viewOf(state, announcementId))));
+
+/** Only the phase: what a status badge needs. */
+export const usePublicationPhase = (announcementId: string): PublicationPhase =>
+  usePublicationSelector(announcementId, (view) => view.phase);
+
+/**
+ * The full view of one announcement. Re-renders when any of its own operation records
+ * changes (records are replaced immutably), never for other announcements.
  */
 export const usePublicationView = (announcementId: string): IPublicationView => {
   const records = usePublicationStore(
     useShallow((state) =>
-      (state.attempts[announcementId] ?? [])
+      (state.attempts[announcementId] ?? NO_ATTEMPTS)
         .map((id) => state.operations[id])
         .filter((record): record is IOperationRecord => record !== undefined),
     ),

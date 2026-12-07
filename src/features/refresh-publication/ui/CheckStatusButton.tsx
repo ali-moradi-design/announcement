@@ -1,4 +1,4 @@
-import { type PublicationPhase, usePublicationView } from "@/entities/publication";
+import { type PublicationPhase, usePublicationSelector } from "@/entities/publication";
 import { useAnnouncementService } from "@/shared/api";
 import { Button } from "@/shared/ui";
 
@@ -13,18 +13,25 @@ const OPEN_PHASES = new Set<PublicationPhase>([
 
 export const CheckStatusButton = ({ announcementId }: { announcementId: string }) => {
   const service = useAnnouncementService();
-  const { canCheck, current, phase } = usePublicationView(announcementId);
-  if (!current || current.notRecorded) return null;
+  const { canCheck, phase, operationId, notRecorded, checking } = usePublicationSelector(
+    announcementId,
+    (view) => ({
+      canCheck: view.canCheck,
+      phase: view.phase,
+      operationId: view.current?.operationId,
+      notRecorded: view.current?.notRecorded ?? false,
+      checking: view.current?.check.status === "pending",
+    }),
+  );
+  if (!operationId || notRecorded) return null;
   // Only while the outcome is still open: never next to a final result.
-  const open = OPEN_PHASES.has(phase);
-  const checking = current.check.status === "pending";
-  if (!open || (!canCheck && !checking)) return null;
+  if (!OPEN_PHASES.has(phase) || (!canCheck && !checking)) return null;
 
   return (
     <Button
       variant="secondary"
       busy={checking}
-      onClick={() => void checkPublicationStatus(service, current.operationId)}
+      onClick={() => void checkPublicationStatus(service, operationId)}
     >
       {checking ? "Checking…" : "Check status now"}
     </Button>
