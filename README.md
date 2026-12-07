@@ -58,6 +58,7 @@ uses them to decide an outcome.
 
 - **Vite 8 + React 19 + TypeScript 6** (strict, `noUncheckedIndexedAccess`)
 - **Zustand** for state, with its `persist` middleware on `sessionStorage`
+- **Zod** (`zod/mini`) to validate service responses and stored data at runtime
 - **Tailwind CSS v4** via `@tailwindcss/vite`
 - **vite-plugin-pwa**: manifest and a Workbox service worker that caches the app shell
 - **ESLint 9** (flat config), **Prettier**, **Steiger** (FSD linter)
@@ -272,15 +273,69 @@ What keeps it that way:
 - **Budgets in CI.** Lighthouse CI (`lighthouserc.json`, 3 runs) fails below 90 performance,
   95 accessibility or best practices, or above 0.1 CLS or 2.5 s LCP. size-limit
   (`.size-limit.json`) fails above 100 kB JavaScript or 8 kB CSS (brotli; currently about
-  69 kB and 4 kB, mostly React).
-- **Narrow subscriptions.** Each announcement subscribes only to its own operation records,
-  so one status update re-renders only that announcement. A render-count test
-  (`entities/publication/model/hooks.test.ts`) guards this.
+  76 kB and 4 kB, mostly React).
+- **Renders only for visible changes.** Components subscribe to a projection of exactly
+  what they display: list rows to their phase, buttons to their flags, the details panel to
+  its display values (compared shallowly). A polling round that confirms the same phase, or
+  a status read that merely starts, commits nothing. Profiler tests guard this
+  (`AnnouncementList.render.test.tsx`, `PublicationDetails.render.test.tsx`,
+  `hooks.test.ts`).
 - **Little work in the background.** Polling skips hidden tabs, runs one read per operation
   at a time and backs off on failure. The PWA precaches the app shell for instant reloads.
 
 What I deliberately did not do: blanket `React.memo`/`useMemo`, code splitting or list
 virtualization. There is one page and three items, and the measurements show no need.
+
+### Memory
+
+Every timer, listener and subscription is created in an effect and released in its
+cleanup; the retry task is single-flight, so at most one retry timer exists per task.
+Two tests check this:
+
+- `WorkspacePage.memory.test.tsx` mounts and unmounts the page five times while requests,
+  polling and retries are in flight, lets every request settle, and asserts that no timer,
+  `visibilitychange` listener or store subscription is left. It fails if any cleanup is
+  removed (checked by deleting one).
+- `e2e/memory.spec.ts` runs repeated publish → published → reset cycles in Chromium and
+  reads DOM nodes, event listeners and JS heap over the DevTools protocol after forced GC.
+  Nodes and listeners stay exactly flat. The heap grows by about 50 kB per cycle, less
+  each time; a heap-snapshot diff shows that this is V8 compiled code and the browser's own
+  capped performance-entry buffers, not app objects.
+
+Data that could grow is bounded: notifications keep only the newest entry per announcement,
+and records exist only for attempts the user made.
+
+### Validation of untrusted data
+
+TypeScript types describe what data _should_ look like; Zod (`zod/mini`, about 7 kB) checks
+what actually arrives, at the two places data enters the app:
+
+- **Service responses** (`shared/api/schemas.ts`, `validated-service.ts`). The provider wraps
+  the service, so every caller gets checked data. A malformed response becomes a request
+  failure with code `INVALID_RESPONSE`, never an outcome: after `publish` that means
+  "outcome unknown, keep checking", the only safe reading. A history with one bad entry is
+  rejected whole, because dropping the entry could make a real attempt look unrecorded. A
+  compile-time check keeps each schema and its contract type assignable both ways.
+- **Session storage** (persist `merge` in both stores). It may come from an older version,
+  a manual edit or an extension. Anything invalid is discarded; the service history then
+  restores every attempt the service knows about.
+
+### Why there is no Web Worker
+
+A worker helps when the main thread has long, CPU-bound work. Measured in Chromium, the
+work per polling round is tiny, and moving it to a worker would cost far more than it saves:
+
+| Announcements | Deriving phases on the main thread | Round trip to a worker (copy only) |
+| ------------- | ---------------------------------- | ---------------------------------- |
+| 3             | 0.004 ms                           | 0.15 ms                            |
+| 1,000         | 0.21 ms                            | 5.7 ms                             |
+
+Other reasons: the copy (structured clone) runs on the main thread too, so it would not even
+free the main thread; the store and React must stay on the main thread anyway; the mock
+service keeps its records in `sessionStorage`, which workers cannot access; and polling
+already pauses in hidden tabs, so background timer throttling does not matter. A worker
+would become worthwhile for heavy client-side work such as parsing very large histories,
+search indexing or diffing large documents.
 
 ## Assumptions
 
