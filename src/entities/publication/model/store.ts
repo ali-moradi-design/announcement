@@ -65,7 +65,14 @@ const withSnapshot = (
   record: IOperationRecord,
   snapshot: PublicationOperation,
 ): IOperationRecord => {
-  if (snapshot.operationId !== record.operationId) return record;
+  // A snapshot for another operation, or for the same ID on another announcement,
+  // must never be shown as this attempt's outcome.
+  if (
+    snapshot.operationId !== record.operationId ||
+    snapshot.announcementId !== record.announcementId
+  ) {
+    return record;
+  }
   return { ...record, snapshot: mergeSnapshot(record.snapshot, snapshot), notRecorded: false };
 };
 
@@ -115,6 +122,8 @@ export const usePublicationStore = create<PublicationStore>()(
             ...state.operations,
             [operationId]: {
               ...record,
+              // Sending the attempt makes the service record it, so "not recorded" is over.
+              notRecorded: false,
               publish: { ...record.publish, status: "pending", seq, startedAt: Date.now() },
             },
           },
@@ -162,9 +171,17 @@ export const usePublicationStore = create<PublicationStore>()(
           if (!record) return state;
           let next = record;
           if (result.ok && result.value) next = withSnapshot(record, result.value);
-          // `null` means the service has no record of this ID. A confirmed snapshot is kept
-          // regardless: a later read can never erase an outcome we already confirmed.
-          if (result.ok && result.value === null) next = { ...record, notRecorded: true };
+          // `null` means the service had no record of this ID when the read was made. Once a
+          // snapshot is known that answer is stale (the service did record it), and while a
+          // publish is in flight the read may predate it; ignore it in both cases.
+          if (
+            result.ok &&
+            result.value === null &&
+            !record.snapshot &&
+            record.publish.status !== "pending"
+          ) {
+            next = { ...record, notRecorded: true };
+          }
           if (seq === record.check.seq) {
             next = {
               ...next,

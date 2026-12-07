@@ -285,6 +285,27 @@ describe("WorkspacePage", () => {
     expect(await operationsFor(service, "ann-101")).toHaveLength(1);
   });
 
+  it("resends an attempt the service never recorded and follows it even if the reply is lost", async () => {
+    const { service, unmount } = await renderWorkspace();
+    publish("ann-101");
+    await advance(200);
+    // The service loses its records (e.g. reset elsewhere); the workspace still remembers op-1.
+    service.reset();
+    await refresh(unmount);
+    await renderWorkspace(createAnnouncementMock());
+    expect(statusOf("ann-101")).toBe("Outcome unknown");
+    expect(screen.getByText(/The service has no record of this attempt/)).toBeInTheDocument();
+
+    useScenario(service, "lost-response");
+    click("Resend same request");
+    await advance(200);
+    expect(statusOf("ann-101")).toBe("Outcome unknown");
+    expect(screen.queryByText(/The service has no record/)).not.toBeInTheDocument();
+    await advance(6_000);
+    expect(statusOf("ann-101")).toBe("Published");
+    expect(await operationsFor(service, "ann-101")).toHaveLength(1);
+  });
+
   it("pauses new publications while the history cannot be read after a refresh", async () => {
     const { service, unmount } = await renderWorkspace();
     useScenario(service, "status-check-failure");

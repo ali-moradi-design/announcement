@@ -119,3 +119,53 @@ describe("publication store", () => {
     expect(store().history.status).toBe("loading");
   });
 });
+
+describe("publication store: operations the service did not record", () => {
+  beforeEach(() => {
+    resetPublicationStoreForTests();
+  });
+
+  const unrecorded = () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    store().publishSettled("op-1", store().publishStarted("op-1")!, {
+      ok: false,
+      failure: { code: "TypeError", message: "bad" },
+    });
+    store().checkSettled("op-1", store().checkStarted("op-1")!, { ok: true, value: null });
+    expect(store().operations["op-1"]?.notRecorded).toBe(true);
+  };
+
+  it("forgets 'not recorded' as soon as the attempt is sent again", () => {
+    unrecorded();
+    const seq = store().publishStarted("op-1")!;
+    expect(store().operations["op-1"]?.notRecorded).toBe(false);
+    store().publishSettled("op-1", seq, {
+      ok: false,
+      failure: { code: "RESPONSE_LOST", message: "lost" },
+    });
+    expect(store().operations["op-1"]?.notRecorded).toBe(false);
+  });
+
+  it("ignores a stale 'not recorded' answer once a snapshot is known", () => {
+    unrecorded();
+    const checkSeq = store().checkStarted("op-1")!; // read starts before the resend
+    const publishSeq = store().publishStarted("op-1")!;
+    store().publishSettled("op-1", publishSeq, { ok: true, value: processing("op-1") });
+    store().checkSettled("op-1", checkSeq, { ok: true, value: null });
+    expect(store().operations["op-1"]).toMatchObject({
+      notRecorded: false,
+      snapshot: { status: "processing" },
+    });
+  });
+
+  it("never attaches a snapshot that belongs to another announcement", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    store().checkSettled("op-1", store().checkStarted("op-1")!, {
+      ok: true,
+      value: published("op-1", "ann-102"),
+    });
+    expect(store().operations["op-1"]?.snapshot).toBeNull();
+  });
+});
