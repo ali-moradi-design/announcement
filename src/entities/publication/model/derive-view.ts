@@ -6,8 +6,15 @@ interface IDeriveInput {
   historyStatus: HistoryStatus;
 }
 
-const phaseOf = (record: IOperationRecord | null, historyReady: boolean): PublicationPhase => {
-  if (record === null) return historyReady ? "not-started" : "restoring";
+const phaseOf = (
+  record: IOperationRecord | null,
+  historyStatus: HistoryStatus,
+): PublicationPhase => {
+  if (record === null) {
+    // Without the service history we cannot say whether anything was submitted.
+    if (historyStatus === "failed") return "unavailable";
+    return historyStatus === "ready" ? "not-started" : "restoring";
+  }
 
   const { snapshot, publish, check, notRecorded } = record;
   if (snapshot) return snapshot.status;
@@ -15,7 +22,10 @@ const phaseOf = (record: IOperationRecord | null, historyReady: boolean): Public
 
   // An attempt remembered from before a refresh whose outcome is still being read.
   const stillRestoring =
-    !historyReady && !notRecorded && publish.status === "idle" && check.status !== "failed";
+    historyStatus === "loading" &&
+    !notRecorded &&
+    publish.status === "idle" &&
+    check.status !== "failed";
   if (stillRestoring) return "restoring";
 
   // We asked for something but have no snapshot: the outcome is unknown.
@@ -37,7 +47,7 @@ export const derivePublicationView = ({
   const current = published ?? attempts.at(-1) ?? null;
 
   const historyReady = historyStatus === "ready";
-  const phase = phaseOf(current, historyReady);
+  const phase = phaseOf(current, historyStatus);
 
   const isOpen =
     phase === "submitting" ||

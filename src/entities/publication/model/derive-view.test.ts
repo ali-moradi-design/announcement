@@ -112,6 +112,14 @@ describe("derivePublicationView", () => {
     expect(view([rejected, retry])).toMatchObject({ phase: "processing", current: retry });
   });
 
+  it("says the status is unavailable, not restoring, while the history keeps failing", () => {
+    expect(view([], "failed")).toMatchObject({ phase: "unavailable", canPublish: false });
+    expect(view([record("op-1")], "failed")).toMatchObject({
+      phase: "unconfirmed",
+      canRetry: false,
+    });
+  });
+
   it("is still restoring a remembered attempt until the history loads", () => {
     expect(view([record("op-1")], "loading").phase).toBe("restoring");
     expect(view([record("op-1", { notRecorded: true })]).phase).toBe("unconfirmed");

@@ -19,7 +19,8 @@ export const detectOutcomeChanges = (
   const changes: IOutcomeChange[] = [];
   for (const [announcementId, phase] of next) {
     const before = previous.get(announcementId);
-    if (before === undefined || before === phase || before === "restoring") continue;
+    const restored = before === "restoring" || before === "unavailable";
+    if (before === undefined || before === phase || restored) continue;
     if (phase === "published" || phase === "rejected") {
       changes.push({ announcementId, kind: phase });
     } else if (phase === "unconfirmed" && before === "submitting") {

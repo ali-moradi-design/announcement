@@ -42,6 +42,7 @@ export type HistoryStatus = "loading" | "ready" | "failed";
 
 export type PublicationPhase =
   | "restoring"
+  | "unavailable"
   | "not-started"
   | "submitting"
   | "processing"

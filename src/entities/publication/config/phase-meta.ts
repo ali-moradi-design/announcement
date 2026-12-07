@@ -18,6 +18,13 @@ export const PHASE_META: Record<PublicationPhase, IPhaseMeta> = {
     summary: "Reading earlier publication work from the publishing service…",
     busy: true,
   },
+  unavailable: {
+    label: "Status unavailable",
+    tone: "neutral",
+    summary:
+      "Earlier publication work could not be read from the service yet. Retrying automatically.",
+    busy: false,
+  },
   "not-started": {
     label: "Not published",
     tone: "neutral",
