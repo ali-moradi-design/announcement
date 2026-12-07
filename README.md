@@ -28,19 +28,24 @@ pnpm preview      # http://localhost:4173
 
 ### Checks
 
-| Command              | What it does                                                           |
-| -------------------- | ---------------------------------------------------------------------- |
-| `pnpm check`         | Everything below except e2e: types, lint, FSD lint, format, coverage   |
-| `pnpm typecheck`     | `tsc -b` in strict mode                                                |
-| `pnpm lint`          | ESLint (typescript-eslint strict, React Hooks, jsx-a11y)               |
-| `pnpm lint:fsd`      | [Steiger](https://github.com/feature-sliced/steiger): FSD layer rules  |
-| `pnpm format:check`  | Prettier (with the Tailwind class sorter); `pnpm format` fixes         |
-| `pnpm test`          | Vitest unit and integration tests (jsdom, fake timers)                 |
-| `pnpm test:coverage` | The same with v8 coverage; fails below the thresholds in `vite.config` |
-| `pnpm test:e2e`      | Playwright in Chromium against a production build, with real reloads   |
+| Command                | What it does                                                           |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `pnpm check`           | Everything below except e2e: types, lint, FSD lint, format, coverage   |
+| `pnpm typecheck`       | `tsc -b` in strict mode                                                |
+| `pnpm lint`            | ESLint (typescript-eslint strict, React Hooks, jsx-a11y)               |
+| `pnpm lint:fsd`        | [Steiger](https://github.com/feature-sliced/steiger): FSD layer rules  |
+| `pnpm format:check`    | Prettier (with the Tailwind class sorter); `pnpm format` fixes         |
+| `pnpm test`            | Vitest unit and integration tests (jsdom, fake timers)                 |
+| `pnpm test:coverage`   | The same with v8 coverage; fails below the thresholds in `vite.config` |
+| `pnpm test:e2e`        | Playwright in Chromium against a production build, with real reloads   |
+| `pnpm size`            | Bundle size budget (size-limit); run after `pnpm build`                |
+| `pnpm perf:lighthouse` | Lighthouse CI budgets on `dist/`; run after `pnpm build`               |
+| `pnpm analyze`         | Builds and writes a bundle treemap to `.analyze/bundle-stats.html`     |
 
-For e2e on a fresh machine, run `pnpm exec playwright install chromium` once. CI
-(`.github/workflows/ci.yml`) runs `pnpm check` and the e2e suite.
+For e2e on a fresh machine, run `pnpm exec playwright install chromium` once. Lighthouse
+needs a Chrome or Chromium; if it is not found, point `CHROME_PATH` at one. CI
+(`.github/workflows/ci.yml`) runs `pnpm check`, the size and Lighthouse budgets, and the
+e2e suite.
 
 ### Trying the scenarios
 
@@ -240,6 +245,37 @@ If `listOperations()` fails (e.g. `STATUS_UNAVAILABLE`), a banner says so, new p
 stay paused, and it retries automatically. A **Retry now** button is also available.
 Snapshots themselves are never persisted by the app: after a refresh, the truth always comes
 from the public service APIs. The selected announcement is restored as a convenience.
+
+## Performance
+
+Measured with Lighthouse on the production build:
+
+| Metric        | Mobile (simulated) | Desktop |
+| ------------- | ------------------ | ------- |
+| Performance   | 99                 | 100     |
+| Accessibility | 100                | 100     |
+| LCP           | 1.7 s              | 0.4 s   |
+| TBT           | 20 ms              | 0 ms    |
+| CLS           | 0.008              | 0       |
+
+The first measurement showed a mobile CLS of 0.265 (performance 86) and a contrast failure.
+The fixes were card-sized skeletons while loading, a fixed-height sync indicator instead of a
+banner that appeared and disappeared, and darker ID text.
+
+What keeps it that way:
+
+- **Budgets in CI.** Lighthouse CI (`lighthouserc.json`, 3 runs) fails below 90 performance,
+  95 accessibility or best practices, or above 0.1 CLS or 2.5 s LCP. size-limit
+  (`.size-limit.json`) fails above 100 kB JavaScript or 8 kB CSS (brotli; currently about
+  69 kB and 4 kB, mostly React).
+- **Narrow subscriptions.** Each announcement subscribes only to its own operation records,
+  so one status update re-renders only that announcement. A render-count test
+  (`entities/publication/model/hooks.test.ts`) guards this.
+- **Little work in the background.** Polling skips hidden tabs, runs one read per operation
+  at a time and backs off on failure. The PWA precaches the app shell for instant reloads.
+
+What I deliberately did not do: blanket `React.memo`/`useMemo`, code splitting or list
+virtualization. There is one page and three items, and the measurements show no need.
 
 ## Assumptions
 
