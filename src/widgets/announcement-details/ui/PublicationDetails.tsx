@@ -8,7 +8,7 @@ import {
 } from "@/entities/publication";
 import { formatDateTime, formatTime } from "@/shared/lib";
 
-import { needsFollowUp, nextCheckAt } from "@/features/refresh-publication";
+import { needsFollowUp } from "@/features/refresh-publication";
 
 const Notice = ({ tone, children }: { tone: "warning" | "danger"; children: ReactNode }) => (
   <div
@@ -62,8 +62,9 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
         ) : (
           <>
             <p>
-              {publish.failure?.message ?? "No reply was received."} The service may still have
-              accepted the request.
+              {publish.failure
+                ? `${publish.failure.message} The service may still have accepted the request.`
+                : "The outcome of this attempt has not been confirmed by the service yet."}
             </p>
             {check.status === "failed" && (
               <p className="mt-2">
@@ -72,8 +73,7 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
               </p>
             )}
             <p className="mt-2">
-              The workspace keeps checking automatically (next check around{" "}
-              {formatTime(nextCheckAt(current))}). You can also check now, or resend the same
+              The workspace keeps checking automatically. You can also check now, or resend the same
               request — it reuses this attempt’s operation ID, so it cannot publish twice.
             </p>
           </>
@@ -87,8 +87,7 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
       <Notice tone="warning">
         <p>
           The latest status check failed ({check.failure?.message ?? "unknown error"}). This does
-          not change the publication. Retrying automatically around{" "}
-          {formatTime(nextCheckAt(current))}.
+          not change the publication. Retrying automatically.
         </p>
       </Notice>
     );
