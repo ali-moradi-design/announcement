@@ -4,12 +4,16 @@ import { AnnouncementServiceProvider, createAnnouncementMock } from "@/shared/ap
 
 import { WorkspacePage } from "@/pages/workspace";
 
+import { ErrorBoundary } from "./ErrorBoundary";
+
 export const App = () => {
   // One service client for the whole app; its records live in mock-owned session storage.
   const [service] = useState(createAnnouncementMock);
   return (
-    <AnnouncementServiceProvider service={service}>
-      <WorkspacePage />
-    </AnnouncementServiceProvider>
+    <ErrorBoundary>
+      <AnnouncementServiceProvider service={service}>
+        <WorkspacePage />
+      </AnnouncementServiceProvider>
+    </ErrorBoundary>
   );
 };
