@@ -28,15 +28,16 @@ pnpm preview      # http://localhost:4173
 
 ### Checks
 
-| Command             | What it does                                                           |
-| ------------------- | ---------------------------------------------------------------------- |
-| `pnpm check`        | Runs everything below except e2e: types, lint, FSD lint, format, tests |
-| `pnpm typecheck`    | `tsc -b` in strict mode                                                |
-| `pnpm lint`         | ESLint (typescript-eslint strict, React Hooks, jsx-a11y)               |
-| `pnpm lint:fsd`     | [Steiger](https://github.com/feature-sliced/steiger): FSD layer rules  |
-| `pnpm format:check` | Prettier (with the Tailwind class sorter); `pnpm format` fixes         |
-| `pnpm test`         | Vitest unit and integration tests (jsdom, fake timers)                 |
-| `pnpm test:e2e`     | Playwright in Chromium against a production build, with real reloads   |
+| Command              | What it does                                                           |
+| -------------------- | ---------------------------------------------------------------------- |
+| `pnpm check`         | Everything below except e2e: types, lint, FSD lint, format, coverage   |
+| `pnpm typecheck`     | `tsc -b` in strict mode                                                |
+| `pnpm lint`          | ESLint (typescript-eslint strict, React Hooks, jsx-a11y)               |
+| `pnpm lint:fsd`      | [Steiger](https://github.com/feature-sliced/steiger): FSD layer rules  |
+| `pnpm format:check`  | Prettier (with the Tailwind class sorter); `pnpm format` fixes         |
+| `pnpm test`          | Vitest unit and integration tests (jsdom, fake timers)                 |
+| `pnpm test:coverage` | The same with v8 coverage; fails below the thresholds in `vite.config` |
+| `pnpm test:e2e`      | Playwright in Chromium against a production build, with real reloads   |
 
 For e2e on a fresh machine, run `pnpm exec playwright install chromium` once. CI
 (`.github/workflows/ci.yml`) runs `pnpm check` and the e2e suite.
@@ -64,11 +65,12 @@ TypeScript is pinned to 6.0 and ESLint to 9 because `typescript-eslint` and
 
 ```
 src/
-  app/                       entry point, service provider, global styles
+  app/                       entry point, service provider, error boundary, global styles
   pages/workspace/           the single page; starts restore and polling
   widgets/
     announcement-list/       list with a live status badge per announcement
     announcement-details/    prepared content and the publication panel
+    publication-toasts/      notifications for outcomes of non-selected announcements
   features/
     publish-announcement/    publish (new operation ID) and resend (same ID)
     refresh-publication/     automatic polling with backoff, manual check
@@ -128,6 +130,54 @@ always land on the right announcement whatever is selected.
 4. **A confirmed publication wins.** If an announcement has a `published` operation, that is
    what it shows.
 
+### Lifecycle of one announcement
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> NotPublished
+    NotPublished --> Submitting: Publish (new operation ID, saved first)
+    Submitting --> Processing: snapshot v1
+    Submitting --> Unknown: request failed / response lost
+    Unknown --> Processing: status read or resend (same ID)
+    Processing --> Published: snapshot v2
+    Processing --> Rejected: snapshot v2
+    Submitting --> Rejected: snapshot v2
+    Rejected --> Submitting: Start a new attempt (new ID)
+    Published --> [*]
+```
+
+A failed status read never moves an announcement backwards: it only adds a warning and
+schedules a retry.
+
+### Example: a lost response, recovered without a duplicate
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as Workspace
+    participant Storage as sessionStorage
+    participant Service as Publishing service
+
+    User->>App: Publish
+    App->>Storage: save operation ID op-1 (before sending)
+    App->>Service: publish(ann-101, op-1)
+    Service--xApp: RESPONSE_LOST (the operation was recorded anyway)
+    App->>User: "Outcome unknown" + Check status / Resend
+    Note over App: polling continues in the background
+    App->>Service: getStatus(op-1)
+    Service-->>App: processing (v1)
+    App->>User: "Processing"
+    opt User resends instead, or the page is refreshed
+        App->>Storage: read op-1
+        App->>Service: publish(ann-101, op-1) — same ID
+        Service-->>App: current snapshot of op-1, no new operation
+    end
+    App->>Service: getStatus(op-1)
+    Service-->>App: published (v2)
+    App->>User: "Published" (late v1 answers are ignored)
+```
+
 ### Operation IDs and duplicates
 
 - **Publish** creates a new ID (`op-<announcementId>-<uuid>`). The ID is written to
@@ -162,7 +212,18 @@ When the latest status read failed while an operation is processing, the panel k
 15 s). It also polls while a slow publish request is still in flight, so an outcome can be
 confirmed before the delayed response arrives. That delayed response is then ignored by the
 version rule. **Check status now** triggers a read on demand. Only one read per operation
-runs at a time.
+runs at a time. Polling pauses while the tab is hidden, and every unresolved operation is
+checked immediately when the tab becomes visible again.
+
+### Feedback beyond the selected announcement
+
+- Each list item shows its own live status, independent of the selection.
+- Outcomes of announcements that are **not** selected (published, rejected, unanswered
+  request) appear as short notifications in a persistent `aria-live` region, with a **View**
+  action. The selected announcement announces changes in its own panel instead.
+- On narrow screens, selecting an announcement scrolls its details into view and moves
+  focus there.
+- An app-level error boundary replaces a crash with a safe **Reload** option.
 
 ### Recovery after refresh
 
@@ -200,8 +261,6 @@ from the public service APIs. The selected announcement is restored as a conveni
 
 - **Fixed polling interval.** A real backend would ideally push updates (WebSocket or SSE),
   or return a `Retry-After` hint that I would respect.
-- **Polling runs while the tab is hidden.** It is cheap here; in production I would pause it
-  with the Page Visibility API and refresh on focus.
 - **The PWA caches only the app shell.** Offline publishing is out of scope. The service
   lives in session storage, so there is nothing to sync.
 - **Simulation controls ship in the production build** so reviewers can use them in
