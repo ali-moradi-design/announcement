@@ -154,6 +154,26 @@ describe("WorkspacePage", () => {
     expect(notifications).toBeEmptyDOMElement();
   });
 
+  it("pauses polling in a hidden tab and catches up when it is shown again", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    await renderWorkspace();
+    publish("ann-101");
+    await advance(200);
+    expect(statusOf("ann-101")).toBe("Processing");
+
+    visibility = "hidden";
+    await advance(6_000); // publication finished on the service meanwhile
+    expect(statusOf("ann-101")).toBe("Processing");
+
+    visibility = "visible";
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await advance(200);
+    expect(statusOf("ann-101")).toBe("Published");
+  });
+
   it("shows a rejection with its reason and allows a deliberate new attempt", async () => {
     const { service } = await renderWorkspace();
     useScenario(service, "explicit-rejection");
