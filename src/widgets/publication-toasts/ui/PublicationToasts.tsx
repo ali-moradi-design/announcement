@@ -124,8 +124,14 @@ export const PublicationToasts = ({ onView }: IPublicationToastsProps) => {
           title:
             items.find((item) => item.id === change.announcementId)?.title ?? change.announcementId,
         }));
-      // Nothing is dropped: notifications beyond the visible ones wait in a queue.
-      if (fresh.length > 0) setToasts((current) => [...current, ...fresh]);
+      // Notifications beyond the visible ones wait in a queue. Only the newest one per
+      // announcement is kept, so the queue is bounded by the number of announcements.
+      if (fresh.length > 0) {
+        setToasts((current) => {
+          const replaced = new Set(fresh.map((toast) => toast.announcementId));
+          return [...current.filter((toast) => !replaced.has(toast.announcementId)), ...fresh];
+        });
+      }
     });
   }, []);
 
