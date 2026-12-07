@@ -19,7 +19,9 @@ export const checkPublicationStatus = async (
     // `getStatus` takes only the operation ID, so the announcement is checked here: an
     // answer about another announcement is unusable and must back off, not poll forever.
     if (snapshot && record && snapshot.announcementId !== record.announcementId) {
-      throw new InvalidResponseError("getStatus", []);
+      throw new InvalidResponseError("getStatus", [
+        `Expected ${record.announcementId}, got ${snapshot.announcementId}.`,
+      ]);
     }
     usePublicationStore.getState().checkSettled(operationId, seq, { ok: true, value: snapshot });
   } catch (error) {

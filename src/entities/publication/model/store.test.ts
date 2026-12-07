@@ -175,6 +175,15 @@ describe("history and foreign snapshots", () => {
     resetPublicationStoreForTests();
   });
 
+  it("stays failed while a retry after a failure runs, so nothing flickers", () => {
+    const failure = { code: "STATUS_UNAVAILABLE", message: "Unavailable." };
+    store().historyFailed(store().historyStarted(), failure);
+    const epoch = store().historyStarted();
+    expect(store().history).toEqual({ status: "failed", failure });
+    store().historyLoaded(epoch, []);
+    expect(store().history).toEqual({ status: "ready", failure: null });
+  });
+
   it("does not file a tracked ID under a second announcement", () => {
     ready();
     store().startAttempt("ann-101", "op-1");

@@ -62,8 +62,9 @@ export const derivePublicationView = ({
     // A new operation ID is only created when nothing is in flight or unknown,
     // and the service history is loaded, so a refresh can never cause a duplicate.
     canPublish: historyReady && (phase === "not-started" || phase === "rejected"),
-    // Retrying reuses the same operation ID, so it can never create a second publication.
-    canRetry: historyReady && phase === "unconfirmed" && current?.publish.status !== "pending",
+    // Retrying reuses the same operation ID, so it can never create a second publication;
+    // that is why, unlike a new attempt, it does not wait for the service history.
+    canRetry: phase === "unconfirmed" && current?.publish.status !== "pending",
     canCheck: current !== null && isOpen && current.check.status !== "pending",
   };
 };

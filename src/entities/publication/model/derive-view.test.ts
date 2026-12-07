@@ -121,9 +121,11 @@ describe("derivePublicationView", () => {
 
   it("says the status is unavailable, not restoring, while the history keeps failing", () => {
     expect(view([], "failed")).toMatchObject({ phase: "unavailable", canPublish: false });
+    // Resending reuses the same ID, so it stays available without the history.
     expect(view([record("op-1")], "failed")).toMatchObject({
       phase: "unconfirmed",
-      canRetry: false,
+      canRetry: true,
+      canPublish: false,
     });
   });
 

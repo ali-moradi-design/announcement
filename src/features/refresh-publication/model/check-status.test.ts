@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetPublicationStoreForTests, usePublicationStore } from "@/entities/publication";
 import type { IAnnouncementService, PublicationOperation } from "@/shared/api";
@@ -20,9 +20,14 @@ const answering = (value: PublicationOperation | null) =>
 
 describe("checkPublicationStatus", () => {
   beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     resetPublicationStoreForTests();
     store().historyLoaded(store().historyStarted(), []);
     store().startAttempt("ann-101", "op-1");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("applies a snapshot for the tracked announcement", async () => {

@@ -364,3 +364,7 @@ search indexing or diffing large documents.
 - **No i18n or theming.** The task asks for a clear interface, not elaborate design.
 - **Integration tests use fixed time windows** with fake timers. They are deterministic, but
   coupled to the mock's documented durations.
+- **An operation ID the service holds for another announcement** (only possible through
+  hand-edited storage or a UUID collision) is not resolved: its reads are rejected as
+  invalid and a resend fails with `OPERATION_ID_CONFLICT`, so that announcement stays
+  "Outcome unknown". A real product would show it as a conflict and allow a new attempt.

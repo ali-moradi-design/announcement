@@ -14,10 +14,12 @@ export class InvalidResponseError extends Error {
 
   constructor(
     readonly method: string,
-    readonly issues: readonly z.core.$ZodIssue[],
+    readonly issues: readonly (z.core.$ZodIssue | string)[],
   ) {
     super(`The service returned an invalid response to ${method}.`);
     this.name = "InvalidResponseError";
+    // The user sees a generic message; developers need to know which field was wrong.
+    console.warn(this.message, issues);
   }
 }
 
@@ -43,7 +45,10 @@ const forOperation =
       (operation.operationId !== operationId ||
         (announcementId !== undefined && operation.announcementId !== announcementId))
     ) {
-      throw new InvalidResponseError(method, []);
+      throw new InvalidResponseError(method, [
+        `Expected operation ${operationId}${announcementId ? ` for ${announcementId}` : ""}, ` +
+          `got ${operation.operationId} for ${operation.announcementId}.`,
+      ]);
     }
     return operation;
   };

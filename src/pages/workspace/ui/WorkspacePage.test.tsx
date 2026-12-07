@@ -102,6 +102,7 @@ describe("WorkspacePage", () => {
   });
 
   it("treats a malformed publish response as an unknown outcome, never as a result", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const mock = createAnnouncementMock();
     const service: IAnnouncementService = {
       ...mock,
@@ -121,6 +122,8 @@ describe("WorkspacePage", () => {
     await advance(5_000);
     expect(statusOf("ann-101")).toBe("Published");
     expect(await operationsFor(mock, "ann-101")).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it("publishes successfully: submitting → processing → published", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { describeRequestFailure } from "./errors";
 import type { IAnnouncementService, PublicationOperation } from "./mocks";
@@ -24,6 +24,24 @@ const serviceReturning = (value: unknown): IAnnouncementService => ({
 });
 
 describe("withResponseValidation", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("logs which part of a rejected response was wrong", async () => {
+    await withResponseValidation(serviceReturning({ ...processing, version: 2 }))
+      .publish("ann-101", "op-1")
+      .catch(() => undefined);
+    expect(console.warn).toHaveBeenCalledWith(
+      "The service returned an invalid response to publish.",
+      expect.arrayContaining([expect.objectContaining({ path: expect.any(Array) as unknown })]),
+    );
+  });
+
   it("passes valid responses through unchanged", async () => {
     await expect(
       withResponseValidation(serviceReturning(processing)).publish("ann-101", "op-1"),

@@ -217,7 +217,11 @@ export const usePublicationStore = create<PublicationStore>()(
       },
 
       historyStarted: () => {
-        set((state) => ({ history: { ...state.history, status: "loading" } }));
+        // A retry after a failure keeps the "failed" state until it succeeds, so the
+        // banner and the phases do not flicker on every automatic retry.
+        if (get().history.status !== "failed") {
+          set((state) => ({ history: { ...state.history, status: "loading" } }));
+        }
         return get().epoch;
       },
 
