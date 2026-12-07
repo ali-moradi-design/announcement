@@ -133,6 +133,27 @@ describe("WorkspacePage", () => {
     expect(screen.getByRole("heading", { name: TITLES["ann-103"] })).toBeInTheDocument();
   });
 
+  it("notifies about outcomes of announcements that are not selected", async () => {
+    const { service } = await renderWorkspace();
+    useScenario(service, "overlapping");
+    publish("ann-102");
+    publish("ann-103");
+    const notifications = screen.getByRole("status", { name: "Publication notifications" });
+    await advance(4_500);
+    expect(notifications).toHaveTextContent("“New Feature Launch” was published.");
+
+    fireEvent.click(within(notifications).getByRole("button", { name: "View" }));
+    expect(screen.getByRole("heading", { name: TITLES["ann-102"] })).toBeInTheDocument();
+    expect(notifications).toBeEmptyDOMElement();
+
+    // ann-103 finishes while it is not selected: notified. Selected ones are not,
+    // because their own panel already announces the change.
+    await advance(4_500);
+    expect(notifications).toHaveTextContent("“Support Hours Update” was published.");
+    await advance(8_000);
+    expect(notifications).toBeEmptyDOMElement();
+  });
+
   it("shows a rejection with its reason and allows a deliberate new attempt", async () => {
     const { service } = await renderWorkspace();
     useScenario(service, "explicit-rejection");

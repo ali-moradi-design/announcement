@@ -1,5 +1,6 @@
 import { useRef } from "react";
 
+import { useAnnouncementStore } from "@/entities/announcement";
 import { usePublicationHistory } from "@/entities/publication";
 import { isNarrowViewport, prefersReducedMotion } from "@/shared/lib";
 import { Button, Spinner } from "@/shared/ui";
@@ -9,6 +10,7 @@ import { useRestoreWorkspace } from "@/features/restore-workspace";
 import { SimulationPanel } from "@/features/simulation-controls";
 import { AnnouncementDetails } from "@/widgets/announcement-details";
 import { AnnouncementList } from "@/widgets/announcement-list";
+import { PublicationToasts } from "@/widgets/publication-toasts";
 
 const HistoryBanner = ({ onRetry }: { onRetry: () => void }) => {
   const history = usePublicationHistory();
@@ -60,6 +62,11 @@ export const WorkspacePage = () => {
     details.focus({ preventScroll: true });
   };
 
+  const viewAnnouncement = (id: string) => {
+    useAnnouncementStore.getState().select(id);
+    revealDetails();
+  };
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-1">
@@ -89,6 +96,8 @@ export const WorkspacePage = () => {
       <footer>
         <SimulationPanel />
       </footer>
+
+      <PublicationToasts onView={viewAnnouncement} />
     </div>
   );
 };
