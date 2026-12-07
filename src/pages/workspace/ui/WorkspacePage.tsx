@@ -1,0 +1,72 @@
+import { usePublicationHistory } from "@/entities/publication";
+import { Button, Spinner } from "@/shared/ui";
+
+import { usePublicationPolling } from "@/features/refresh-publication";
+import { useRestoreWorkspace } from "@/features/restore-workspace";
+import { SimulationPanel } from "@/features/simulation-controls";
+import { AnnouncementDetails } from "@/widgets/announcement-details";
+import { AnnouncementList } from "@/widgets/announcement-list";
+
+const HistoryBanner = ({ onRetry }: { onRetry: () => void }) => {
+  const history = usePublicationHistory();
+  if (history.status === "ready") return null;
+
+  if (history.status === "loading") {
+    return (
+      <div
+        role="status"
+        className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600"
+      >
+        <Spinner className="size-3.5" /> Loading publication history from the service…
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950"
+    >
+      <span>
+        Publication history is temporarily unavailable (
+        {history.failure?.message ?? "unknown error"}
+        ). New publications are paused until it loads, so nothing is submitted twice. Retrying
+        automatically.
+      </span>
+      <Button size="sm" variant="secondary" onClick={onRetry}>
+        Retry now
+      </Button>
+    </div>
+  );
+};
+
+export const WorkspacePage = () => {
+  const { retryHistoryNow, retryAnnouncementsNow } = useRestoreWorkspace();
+  usePublicationPolling();
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          Announcement publishing
+        </h1>
+        <p className="text-sm text-slate-600">
+          Choose a prepared announcement, publish it, and follow the result.
+        </p>
+      </header>
+
+      <HistoryBanner onRetry={retryHistoryNow} />
+
+      <main className="grid flex-1 items-start gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <AnnouncementList onRetry={retryAnnouncementsNow} />
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <AnnouncementDetails />
+        </div>
+      </main>
+
+      <footer>
+        <SimulationPanel />
+      </footer>
+    </div>
+  );
+};
