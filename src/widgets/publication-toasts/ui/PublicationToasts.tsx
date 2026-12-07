@@ -11,6 +11,7 @@ import { cn } from "@/shared/lib";
 import { detectOutcomeChanges, type OutcomeKind } from "../lib/detect-outcomes";
 
 const DISMISS_AFTER_MS = 8_000;
+const MAX_VISIBLE = 3;
 
 interface IToast {
   id: number;
@@ -44,6 +45,55 @@ const phasesOf = (state: ReturnType<typeof usePublicationStore.getState>) => {
   return phases;
 };
 
+interface IToastItemProps {
+  toast: IToast;
+  onView: () => void;
+  onDismiss: () => void;
+}
+
+/** One notification. Its own timer starts when it becomes visible. */
+const ToastItem = ({ toast, onView, onDismiss }: IToastItemProps) => {
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => {
+    dismissRef.current = onDismiss;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      dismissRef.current();
+    }, DISMISS_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  return (
+    <div
+      className={cn(
+        "pointer-events-auto flex w-full items-start gap-3 rounded-lg border p-3 text-sm shadow-md",
+        STYLE[toast.kind],
+      )}
+    >
+      <p className="flex-1">{message(toast)}</p>
+      <button
+        type="button"
+        aria-label={`View ${toast.title}`}
+        className="font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-sky-600"
+        onClick={onView}
+      >
+        View
+      </button>
+      <button
+        type="button"
+        aria-label={`Dismiss notification about ${toast.title}`}
+        className="leading-none opacity-70 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-sky-600"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
+    </div>
+  );
+};
+
 interface IPublicationToastsProps {
   /** Opens the announcement a notification is about. */
   onView: (announcementId: string) => void;
@@ -74,19 +124,10 @@ export const PublicationToasts = ({ onView }: IPublicationToastsProps) => {
           title:
             items.find((item) => item.id === change.announcementId)?.title ?? change.announcementId,
         }));
-      if (fresh.length > 0) setToasts((current) => [...current, ...fresh].slice(-3));
+      // Nothing is dropped: notifications beyond the visible ones wait in a queue.
+      if (fresh.length > 0) setToasts((current) => [...current, ...fresh]);
     });
   }, []);
-
-  useEffect(() => {
-    if (toasts.length === 0) return;
-    const timer = setTimeout(() => {
-      setToasts((current) => current.slice(1));
-    }, DISMISS_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [toasts]);
 
   const dismiss = (id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -99,36 +140,18 @@ export const PublicationToasts = ({ onView }: IPublicationToastsProps) => {
       aria-label="Publication notifications"
       className="pointer-events-none fixed inset-x-4 bottom-4 z-10 flex flex-col items-end gap-2 sm:left-auto sm:w-96"
     >
-      {toasts.map((toast) => (
-        <div
+      {toasts.slice(0, MAX_VISIBLE).map((toast) => (
+        <ToastItem
           key={toast.id}
-          className={cn(
-            "pointer-events-auto flex w-full items-start gap-3 rounded-lg border p-3 text-sm shadow-md",
-            STYLE[toast.kind],
-          )}
-        >
-          <p className="flex-1">{message(toast)}</p>
-          <button
-            type="button"
-            className="font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-sky-600"
-            onClick={() => {
-              onView(toast.announcementId);
-              dismiss(toast.id);
-            }}
-          >
-            View
-          </button>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            className="leading-none opacity-70 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-sky-600"
-            onClick={() => {
-              dismiss(toast.id);
-            }}
-          >
-            ×
-          </button>
-        </div>
+          toast={toast}
+          onView={() => {
+            onView(toast.announcementId);
+            dismiss(toast.id);
+          }}
+          onDismiss={() => {
+            dismiss(toast.id);
+          }}
+        />
       ))}
     </div>
   );

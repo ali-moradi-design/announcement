@@ -42,7 +42,7 @@ const renderWorkspace = async (service: IAnnouncementService = createAnnouncemen
 };
 
 const listItem = (id: AnnouncementId) =>
-  within(screen.getByRole("navigation", { name: "Announcements" })).getByRole("button", {
+  within(screen.getByRole("region", { name: "Announcements" })).getByRole("button", {
     name: new RegExp(`^${TITLES[id]}`),
   });
 
@@ -142,8 +142,10 @@ describe("WorkspacePage", () => {
     await advance(4_500);
     expect(notifications).toHaveTextContent("“New Feature Launch” was published.");
 
-    fireEvent.click(within(notifications).getByRole("button", { name: "View" }));
+    fireEvent.click(within(notifications).getByRole("button", { name: "View New Feature Launch" }));
     expect(screen.getByRole("heading", { name: TITLES["ann-102"] })).toBeInTheDocument();
+    // Focus moves to the details instead of falling back to the page body.
+    expect(screen.getByRole("region", { name: "Announcement details" })).toHaveFocus();
     expect(notifications).toBeEmptyDOMElement();
 
     // ann-103 finishes while it is not selected: notified. Selected ones are not,

@@ -114,7 +114,7 @@ export const AnnouncementList = ({ onRetry, onSelected }: IAnnouncementListProps
   }
 
   return (
-    <nav aria-label="Announcements">
+    <section aria-label="Announcements">
       <ul className="flex flex-col gap-3">
         {items.map((announcement) => (
           <AnnouncementListItem
@@ -125,6 +125,6 @@ export const AnnouncementList = ({ onRetry, onSelected }: IAnnouncementListProps
           />
         ))}
       </ul>
-    </nav>
+    </section>
   );
 };

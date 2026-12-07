@@ -57,19 +57,24 @@ export const WorkspacePage = () => {
 
   // On narrow screens the details sit below the list, so picking an announcement
   // would otherwise look like nothing happened. Reveal the details and move focus there.
-  const revealDetails = () => {
+  // Coming from a notification, focus always moves: the notification disappears.
+  const revealDetails = ({ always = false }: { always?: boolean } = {}) => {
     const details = detailsRef.current;
-    if (!details || !isNarrowViewport()) return;
-    details.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      block: "start",
-    });
+    if (!details) return;
+    const narrow = isNarrowViewport();
+    if (!narrow && !always) return;
+    if (narrow) {
+      details.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    }
     details.focus({ preventScroll: true });
   };
 
   const viewAnnouncement = (id: string) => {
     useAnnouncementStore.getState().select(id);
-    revealDetails();
+    revealDetails({ always: true });
   };
 
   return (
@@ -87,7 +92,12 @@ export const WorkspacePage = () => {
       <HistoryBanner onRetry={retryHistoryNow} />
 
       <main className="grid flex-1 items-start gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <AnnouncementList onRetry={retryAnnouncementsNow} onSelected={revealDetails} />
+        <AnnouncementList
+          onRetry={retryAnnouncementsNow}
+          onSelected={() => {
+            revealDetails();
+          }}
+        />
         <div
           ref={detailsRef}
           role="region"

@@ -3,7 +3,7 @@ import { devices, expect, type Page, test } from "@playwright/test";
 const MOCK_STORAGE_KEY = "announcement-workspace:mock-service:v1";
 
 const item = (page: Page, title: string) =>
-  page.getByRole("navigation", { name: "Announcements" }).getByRole("button", {
+  page.getByRole("region", { name: "Announcements" }).getByRole("button", {
     name: new RegExp(`^${title}`),
   });
 
