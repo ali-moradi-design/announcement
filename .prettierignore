@@ -8,3 +8,5 @@ pnpm-lock.yaml
 src/shared/api/mocks
 # Written by the interviewers.
 TASK.md
+.lighthouseci
+.analyze

@@ -16,5 +16,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm build
+      - name: Bundle size budget
+        run: pnpm size
+      - name: Lighthouse budgets (performance, accessibility, CLS, LCP)
+        run: pnpm perf:lighthouse
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

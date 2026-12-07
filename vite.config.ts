@@ -3,10 +3,11 @@ import { fileURLToPath, URL } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -38,6 +39,9 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
       },
     }),
+    // `pnpm analyze` writes an interactive treemap of the bundle.
+    mode === "analyze" &&
+      visualizer({ filename: ".analyze/bundle-stats.html", gzipSize: true, brotliSize: true }),
   ],
   test: {
     environment: "jsdom",
@@ -59,4 +63,4 @@ export default defineConfig({
       thresholds: { lines: 90, statements: 85, functions: 85, branches: 75 },
     },
   },
-});
+}));

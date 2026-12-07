@@ -15,6 +15,8 @@ export default defineConfig([
     "coverage",
     "playwright-report",
     "test-results",
+    ".lighthouseci",
+    ".analyze",
     "src/shared/api/mocks",
     "eslint.config.js",
     "steiger.config.ts",
