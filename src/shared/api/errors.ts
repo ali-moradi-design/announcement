@@ -1,4 +1,5 @@
 import { AnnouncementMockError } from "./mocks";
+import { InvalidResponseError } from "./validated-service";
 
 export interface IRequestFailure {
   /** Machine-readable cause, when the service supplied one. */
@@ -18,6 +19,12 @@ const MESSAGES: Record<string, string> = {
 export const describeRequestFailure = (error: unknown): IRequestFailure => {
   if (error instanceof AnnouncementMockError) {
     return { code: error.code, message: MESSAGES[error.code] ?? error.message };
+  }
+  if (error instanceof InvalidResponseError) {
+    return {
+      code: error.code,
+      message: "The publishing service sent a response the workspace could not read.",
+    };
   }
   if (error instanceof Error) {
     return { code: error.name, message: error.message };

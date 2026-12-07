@@ -1,0 +1,52 @@
+import * as z from "zod/mini";
+
+import type { IAnnouncement, PublicationOperation } from "./mocks";
+
+/**
+ * Runtime schemas for everything the service returns. TypeScript types describe what the
+ * service *should* send; these check what it actually sent, because a response crosses a
+ * trust boundary (network, other team's code, stored data).
+ */
+
+const text = z.string().check(z.minLength(1));
+const timestamp = z.iso.datetime({ offset: true });
+
+export const announcementSchema = z.object({
+  id: text,
+  title: z.string(),
+  body: z.string(),
+});
+
+const identity = {
+  operationId: text,
+  announcementId: text,
+  createdAt: timestamp,
+};
+
+export const operationSchema = z.discriminatedUnion("status", [
+  z.object({ ...identity, status: z.literal("processing"), version: z.literal(1) }),
+  z.object({
+    ...identity,
+    status: z.literal("published"),
+    version: z.literal(2),
+    publicationId: text,
+    publishedAt: timestamp,
+  }),
+  z.object({
+    ...identity,
+    status: z.literal("rejected"),
+    version: z.literal(2),
+    reason: z.string(),
+  }),
+]);
+
+export const announcementListSchema = z.array(announcementSchema);
+export const operationListSchema = z.array(operationSchema);
+export const statusSchema = z.nullable(operationSchema);
+
+// Compile-time guard: each schema and its service contract must be assignable both ways,
+// so neither can gain or lose a field, a status or a literal without the build failing.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const assertSame = <T extends true>(value: T) => value;
+assertSame<Same<z.infer<typeof announcementSchema>, IAnnouncement>>(true);
+assertSame<Same<z.infer<typeof operationSchema>, PublicationOperation>>(true);

@@ -169,3 +169,50 @@ describe("publication store: operations the service did not record", () => {
     expect(store().operations["op-1"]?.snapshot).toBeNull();
   });
 });
+
+describe("restoring persisted attempts", () => {
+  const restoreFrom = async (raw: string) => {
+    resetPublicationStoreForTests();
+    sessionStorage.setItem(PUBLICATION_STORAGE_KEY, raw);
+    await usePublicationStore.persist.rehydrate();
+    return store();
+  };
+  const wrap = (state: unknown) => JSON.stringify({ state, version: 1 });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("restores valid attempts as records to be read again", async () => {
+    const state = await restoreFrom(wrap({ attempts: { "ann-101": ["op-1", "op-2"] } }));
+    expect(state.attempts).toEqual({ "ann-101": ["op-1", "op-2"] });
+    expect(Object.keys(state.operations)).toEqual(["op-1", "op-2"]);
+    expect(state.operations["op-1"]?.snapshot).toBeNull();
+  });
+
+  it.each([
+    ["a non-array attempt list", { attempts: { "ann-101": "op-1" } }],
+    ["non-string IDs", { attempts: { "ann-101": [1, 2] } }],
+    ["empty IDs", { attempts: { "ann-101": [""] } }],
+    ["oversized IDs", { attempts: { "ann-101": ["x".repeat(201)] } }],
+    ["a missing attempts field", { other: true }],
+    ["a non-object", "attempts"],
+  ])("discards %s", async (_, persisted) => {
+    const state = await restoreFrom(wrap(persisted));
+    expect(state.attempts).toEqual({});
+    expect(state.operations).toEqual({});
+  });
+
+  it("survives storage that is not JSON at all", async () => {
+    const state = await restoreFrom("{not json");
+    expect(state.attempts).toEqual({});
+  });
+
+  it("keeps an ID only for the first announcement that lists it", async () => {
+    const state = await restoreFrom(
+      wrap({ attempts: { "ann-101": ["op-1"], "ann-102": ["op-1", "op-2"] } }),
+    );
+    expect(state.attempts).toEqual({ "ann-101": ["op-1"], "ann-102": ["op-2"] });
+    expect(state.operations["op-1"]?.announcementId).toBe("ann-101");
+  });
+});

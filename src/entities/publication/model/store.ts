@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import * as z from "zod/mini";
 
 import type { IRequestFailure, PublicationOperation } from "@/shared/api";
 
@@ -8,6 +9,18 @@ import { derivePublicationView } from "./derive-view";
 import type { HistoryStatus, IOperationRecord } from "./types";
 
 export const PUBLICATION_STORAGE_KEY = "announcement-workspace:publications:v1";
+
+/**
+ * Session storage can hold anything: an older app version, a manual edit or a browser
+ * extension may have written it. Anything that does not match is discarded; the service
+ * history (`listOperations`) restores every attempt the service knows about.
+ */
+const persistedSchema = z.object({
+  attempts: z.record(
+    z.string().check(z.minLength(1)),
+    z.array(z.string().check(z.minLength(1), z.maxLength(200))).check(z.maxLength(500)),
+  ),
+});
 
 type Settlement<T> = { ok: true; value: T } | { ok: false; failure: IRequestFailure };
 
@@ -271,10 +284,16 @@ export const usePublicationStore = create<PublicationStore>()(
       partialize: (state) => ({ attempts: state.attempts }),
       // Only IDs are restored; their state is read again from the service.
       merge: (persisted, current) => {
-        const attempts = (persisted as Partial<IPublicationState> | undefined)?.attempts ?? {};
+        const parsed = persistedSchema.safeParse(persisted);
+        const attempts: Record<string, string[]> = {};
         const operations: Record<string, IOperationRecord> = {};
-        for (const [announcementId, ids] of Object.entries(attempts)) {
-          for (const id of ids) operations[id] = createRecord(id, announcementId);
+        for (const [announcementId, ids] of Object.entries(
+          parsed.success ? parsed.data.attempts : {},
+        )) {
+          // An ID belongs to one announcement only; later duplicates are ignored.
+          const own = ids.filter((id) => !(id in operations));
+          for (const id of own) operations[id] = createRecord(id, announcementId);
+          if (own.length > 0) attempts[announcementId] = own;
         }
         return { ...current, attempts, operations };
       },

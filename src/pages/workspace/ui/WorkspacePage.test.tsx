@@ -6,6 +6,7 @@ import {
   AnnouncementServiceProvider,
   createAnnouncementMock,
   type IAnnouncementService,
+  type PublicationOperation,
 } from "@/shared/api";
 
 import { resetStores, simulateReload } from "@/test/reload";
@@ -98,6 +99,28 @@ describe("WorkspacePage", () => {
     expect(
       within(screen.getByRole("article")).getByText(/The new workspace search is ready/),
     ).toBeInTheDocument();
+  });
+
+  it("treats a malformed publish response as an unknown outcome, never as a result", async () => {
+    const mock = createAnnouncementMock();
+    const service: IAnnouncementService = {
+      ...mock,
+      // The service accepts the request, but its answer does not match the contract.
+      publish: async (announcementId, operationId) => {
+        await mock.publish(announcementId, operationId);
+        return { status: "done" } as unknown as PublicationOperation;
+      },
+    };
+    await renderWorkspace(service);
+    publish("ann-101");
+    await advance(200);
+    expect(statusOf("ann-101")).toBe("Outcome unknown");
+    expect(screen.getByText(/could not read/)).toBeInTheDocument();
+
+    // Valid status reads then resolve it, without a second operation.
+    await advance(5_000);
+    expect(statusOf("ann-101")).toBe("Published");
+    expect(await operationsFor(mock, "ann-101")).toHaveLength(1);
   });
 
   it("publishes successfully: submitting → processing → published", async () => {

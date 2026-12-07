@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import * as z from "zod/mini";
 
 import type { IAnnouncement, IRequestFailure } from "@/shared/api";
 
@@ -16,6 +17,8 @@ interface IAnnouncementStore {
   loadFailed: (failure: IRequestFailure) => void;
   select: (id: string) => void;
 }
+
+const persistedSchema = z.object({ selectedId: z.nullable(z.string().check(z.maxLength(200))) });
 
 export const useAnnouncementStore = create<IAnnouncementStore>()(
   persist(
@@ -48,6 +51,11 @@ export const useAnnouncementStore = create<IAnnouncementStore>()(
       name: "announcement-workspace:ui:v1",
       storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({ selectedId: state.selectedId }),
+      // Stored data is untrusted; an unreadable selection simply falls back to the first item.
+      merge: (persisted, current) => {
+        const parsed = persistedSchema.safeParse(persisted);
+        return parsed.success ? { ...current, selectedId: parsed.data.selectedId } : current;
+      },
     },
   ),
 );
