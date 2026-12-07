@@ -9,17 +9,27 @@ import type { IAnnouncement, PublicationOperation } from "./mocks";
  */
 
 const text = z.string().check(z.minLength(1));
+
+/**
+ * IDs are used as object keys throughout the app, so names that collide with
+ * `Object.prototype` members (`__proto__`, `constructor`, …) are refused.
+ */
+export const idSchema = z.string().check(
+  z.minLength(1),
+  z.maxLength(500),
+  z.refine((id) => !(id in Object.prototype), "Reserved identifier"),
+);
 const timestamp = z.iso.datetime({ offset: true });
 
 export const announcementSchema = z.object({
-  id: text,
+  id: idSchema,
   title: z.string(),
   body: z.string(),
 });
 
 const identity = {
-  operationId: text,
-  announcementId: text,
+  operationId: idSchema,
+  announcementId: idSchema,
   createdAt: timestamp,
 };
 

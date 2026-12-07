@@ -194,7 +194,12 @@ describe("restoring persisted attempts", () => {
     ["a non-array attempt list", { attempts: { "ann-101": "op-1" } }],
     ["non-string IDs", { attempts: { "ann-101": [1, 2] } }],
     ["empty IDs", { attempts: { "ann-101": [""] } }],
-    ["oversized IDs", { attempts: { "ann-101": ["x".repeat(201)] } }],
+    ["oversized IDs", { attempts: { "ann-101": ["x".repeat(501)] } }],
+    ["IDs that collide with Object.prototype", { attempts: { "ann-101": ["constructor"] } }],
+    [
+      "a prototype-named announcement",
+      JSON.parse('{"attempts":{"__proto__":["op-1"]}}') as unknown,
+    ],
     ["a missing attempts field", { other: true }],
     ["a non-object", "attempts"],
   ])("discards %s", async (_, persisted) => {
@@ -208,9 +213,9 @@ describe("restoring persisted attempts", () => {
     expect(state.attempts).toEqual({});
   });
 
-  it("keeps an ID only for the first announcement that lists it", async () => {
+  it("keeps each ID once, for the first announcement that lists it", async () => {
     const state = await restoreFrom(
-      wrap({ attempts: { "ann-101": ["op-1"], "ann-102": ["op-1", "op-2"] } }),
+      wrap({ attempts: { "ann-101": ["op-1", "op-1"], "ann-102": ["op-1", "op-2"] } }),
     );
     expect(state.attempts).toEqual({ "ann-101": ["op-1"], "ann-102": ["op-2"] });
     expect(state.operations["op-1"]?.announcementId).toBe("ann-101");

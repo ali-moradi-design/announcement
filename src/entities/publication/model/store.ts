@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as z from "zod/mini";
 
-import type { IRequestFailure, PublicationOperation } from "@/shared/api";
+import { idSchema, type IRequestFailure, type PublicationOperation } from "@/shared/api";
 
 import { mergeSnapshot } from "../lib/merge-snapshot";
 import { derivePublicationView } from "./derive-view";
@@ -16,10 +16,7 @@ export const PUBLICATION_STORAGE_KEY = "announcement-workspace:publications:v1";
  * history (`listOperations`) restores every attempt the service knows about.
  */
 const persistedSchema = z.object({
-  attempts: z.record(
-    z.string().check(z.minLength(1)),
-    z.array(z.string().check(z.minLength(1), z.maxLength(200))).check(z.maxLength(500)),
-  ),
+  attempts: z.record(idSchema, z.array(idSchema).check(z.maxLength(500))),
 });
 
 type Settlement<T> = { ok: true; value: T } | { ok: false; failure: IRequestFailure };
@@ -291,8 +288,12 @@ export const usePublicationStore = create<PublicationStore>()(
           parsed.success ? parsed.data.attempts : {},
         )) {
           // An ID belongs to one announcement only; later duplicates are ignored.
-          const own = ids.filter((id) => !(id in operations));
-          for (const id of own) operations[id] = createRecord(id, announcementId);
+          const own: string[] = [];
+          for (const id of ids) {
+            if (Object.hasOwn(operations, id)) continue;
+            operations[id] = createRecord(id, announcementId);
+            own.push(id);
+          }
           if (own.length > 0) attempts[announcementId] = own;
         }
         return { ...current, attempts, operations };

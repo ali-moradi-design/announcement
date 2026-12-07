@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as z from "zod/mini";
 
-import type { IAnnouncement, IRequestFailure } from "@/shared/api";
+import { type IAnnouncement, idSchema, type IRequestFailure } from "@/shared/api";
 
 type LoadStatus = "loading" | "ready" | "failed";
 
@@ -18,7 +18,7 @@ interface IAnnouncementStore {
   select: (id: string) => void;
 }
 
-const persistedSchema = z.object({ selectedId: z.nullable(z.string().check(z.maxLength(200))) });
+const persistedSchema = z.object({ selectedId: z.nullable(idSchema) });
 
 export const useAnnouncementStore = create<IAnnouncementStore>()(
   persist(

@@ -11,3 +11,4 @@ export { AnnouncementServiceProvider } from "./AnnouncementServiceProvider";
 export { useAnnouncementService } from "./service-context";
 export { describeRequestFailure, type IRequestFailure } from "./errors";
 export { InvalidResponseError, withResponseValidation } from "./validated-service";
+export { idSchema } from "./schemas";

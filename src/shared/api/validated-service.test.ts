@@ -54,6 +54,26 @@ describe("withResponseValidation", () => {
     expect(failure.code).toBe("INVALID_RESPONSE");
   });
 
+  it("rejects a valid answer about a different operation", async () => {
+    const other = { ...processing, operationId: "op-9" };
+    await expect(
+      withResponseValidation(serviceReturning(other)).publish("ann-101", "op-1"),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+    await expect(
+      withResponseValidation(serviceReturning(processing)).publish("ann-102", "op-1"),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+    await expect(
+      withResponseValidation(serviceReturning(other)).getStatus("op-1"),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it("rejects IDs that collide with Object.prototype", async () => {
+    const response = { ...processing, operationId: "__proto__" };
+    await expect(
+      withResponseValidation(serviceReturning([response])).listOperations(),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
   it("rejects a whole history if any entry is malformed", async () => {
     // Dropping the bad entry instead could make a real attempt look "never received".
     const history = [processing, { ...processing, operationId: "op-2", status: "unknown" }];

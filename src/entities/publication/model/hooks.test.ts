@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { usePublicationView } from "./hooks";
+import { usePublicationPhase } from "./hooks";
 import { resetPublicationStoreForTests, usePublicationStore } from "./store";
 
 const store = () => usePublicationStore.getState();
@@ -11,12 +11,12 @@ const watch = (announcementId: string) => {
   let renders = 0;
   const hook = renderHook(() => {
     renders += 1;
-    return usePublicationView(announcementId);
+    return usePublicationPhase(announcementId);
   });
   return { hook, renders: () => renders };
 };
 
-describe("usePublicationView rendering", () => {
+describe("usePublicationPhase rendering", () => {
   beforeEach(() => {
     resetPublicationStoreForTests();
     act(() => {
@@ -35,7 +35,7 @@ describe("usePublicationView rendering", () => {
     });
 
     expect(other.renders()).toBe(before);
-    expect(other.hook.result.current.phase).toBe("not-started");
+    expect(other.hook.result.current).toBe("not-started");
   });
 
   it("re-renders when its own publication changes", () => {
@@ -50,6 +50,6 @@ describe("usePublicationView rendering", () => {
     act(() => {
       store().publishStarted("op-1");
     });
-    expect(own.hook.result.current.phase).toBe("submitting");
+    expect(own.hook.result.current).toBe("submitting");
   });
 });

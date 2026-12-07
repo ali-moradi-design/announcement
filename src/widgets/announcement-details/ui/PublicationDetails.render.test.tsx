@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -71,5 +71,23 @@ describe("PublicationDetails rendering", () => {
     });
     // 'Last checked' changed.
     expect(commits() - before).toBe(1);
+  });
+
+  it("lists earlier attempts whose IDs contain spaces or line breaks", () => {
+    const odd = "op with spaces\nand a line break";
+    act(() => {
+      resetPublicationStoreForTests();
+      store().historyLoaded(store().historyStarted(), []);
+      store().startAttempt("ann-101", odd);
+      const seq = store().publishStarted(odd)!;
+      store().publishSettled(odd, seq, {
+        ok: true,
+        value: { ...processing, operationId: odd, status: "rejected", version: 2, reason: "No" },
+      });
+      store().startAttempt("ann-101", "op-2");
+    });
+    render(<PublicationDetails announcementId="ann-101" />);
+    expect(screen.getByText("Earlier attempts (1)")).toBeInTheDocument();
+    expect(screen.getByText(/op with spaces/)).toBeInTheDocument();
   });
 });

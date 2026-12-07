@@ -1,6 +1,6 @@
 import type * as z from "zod/mini";
 
-import type { IAnnouncementService } from "./mocks";
+import type { IAnnouncementService, PublicationOperation } from "./mocks";
 import {
   announcementListSchema,
   operationListSchema,
@@ -34,6 +34,20 @@ const checkHistory = check("listOperations", operationListSchema);
 const checkPublish = check("publish", operationSchema);
 const checkStatus = check("getStatus", statusSchema);
 
+/** A valid answer about a different operation is just as unusable as a malformed one. */
+const forOperation =
+  (method: string, operationId: string, announcementId?: string) =>
+  <T extends PublicationOperation | null>(operation: T): T => {
+    if (
+      operation &&
+      (operation.operationId !== operationId ||
+        (announcementId !== undefined && operation.announcementId !== announcementId))
+    ) {
+      throw new InvalidResponseError(method, []);
+    }
+    return operation;
+  };
+
 /**
  * Wraps a service so every response is validated before the app sees it. A malformed
  * response becomes a request *failure*, never an outcome: for `publish` that means
@@ -43,8 +57,12 @@ export const withResponseValidation = (service: IAnnouncementService): IAnnounce
   getAnnouncements: () => service.getAnnouncements().then(checkAnnouncements),
   listOperations: () => service.listOperations().then(checkHistory),
   publish: (announcementId, operationId) =>
-    service.publish(announcementId, operationId).then(checkPublish),
-  getStatus: (operationId) => service.getStatus(operationId).then(checkStatus),
+    service
+      .publish(announcementId, operationId)
+      .then(checkPublish)
+      .then(forOperation("publish", operationId, announcementId)),
+  getStatus: (operationId) =>
+    service.getStatus(operationId).then(checkStatus).then(forOperation("getStatus", operationId)),
   setScenario: (scenario) => {
     service.setScenario(scenario);
   },

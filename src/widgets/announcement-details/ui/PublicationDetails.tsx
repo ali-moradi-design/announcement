@@ -11,6 +11,8 @@ import { formatDateTime, formatTime } from "@/shared/lib";
 
 import { needsFollowUp } from "@/features/refresh-publication";
 
+type EarlierAttempt = [operationId: string, phase: PublicationPhase];
+
 /**
  * Exactly what the panel displays. Every field is a primitive or a reference that only
  * changes with its content (snapshots and failures are replaced, never mutated), so the
@@ -26,11 +28,15 @@ const toDisplayModel = ({ phase, current, attempts }: IPublicationView) => ({
   checkFailure: current?.check.failure ?? null,
   lastCheckedAt: current?.check.settledAt ?? null,
   followingUp: current ? needsFollowUp(current) : false,
-  // Encoded as a string so an unchanged history compares equal.
-  earlierAttempts: attempts
-    .filter((attempt) => attempt !== current)
-    .map((attempt) => `${attempt.operationId} ${attempt.snapshot?.status ?? "unconfirmed"}`)
-    .join("\n"),
+  // Serialised so an unchanged history compares equal; JSON keeps any ID intact.
+  earlierAttempts: JSON.stringify(
+    attempts
+      .filter((attempt) => attempt !== current)
+      .map((attempt): EarlierAttempt => [
+        attempt.operationId,
+        attempt.snapshot?.status ?? "unconfirmed",
+      ]),
+  ),
 });
 
 type DisplayModel = ReturnType<typeof toDisplayModel>;
@@ -121,11 +127,11 @@ const PhaseExplanation = ({ model }: { model: DisplayModel }) => {
 };
 
 const AttemptHistory = ({ encoded }: { encoded: string }) => {
-  if (!encoded) return null;
-  const earlier = encoded.split("\n").map((line) => {
-    const [operationId = "", status = "unconfirmed"] = line.split(" ");
-    return { operationId, phase: status as PublicationPhase };
-  });
+  const earlier = (JSON.parse(encoded) as EarlierAttempt[]).map(([operationId, phase]) => ({
+    operationId,
+    phase,
+  }));
+  if (earlier.length === 0) return null;
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-slate-600 hover:text-slate-900">
