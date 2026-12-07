@@ -44,5 +44,19 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      // The supplied mocks are not our code; entry points and test helpers are not logic.
+      exclude: [
+        "src/shared/api/mocks/**",
+        "src/test/**",
+        "src/app/main.tsx",
+        "**/*.test.{ts,tsx}",
+        "**/index.ts",
+      ],
+      reporter: ["text", "html"],
+      thresholds: { lines: 90, statements: 85, functions: 85, branches: 75 },
+    },
   },
 });

@@ -174,6 +174,22 @@ describe("WorkspacePage", () => {
     expect(statusOf("ann-101")).toBe("Published");
   });
 
+  it("ignores answers to requests made before a simulator reset", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { service } = await renderWorkspace();
+    useScenario(service, "slow-response");
+    publish("ann-101"); // its response is delivered only after 4.5s
+    await advance(200);
+    click("Reset simulator");
+    expect(statusOf("ann-101")).toBe("Not published");
+
+    // The old, delayed response arrives now and must not resurrect the attempt.
+    await advance(6_000);
+    expect(statusOf("ann-101")).toBe("Not published");
+    expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+    expect(await operationsFor(service, "ann-101")).toHaveLength(0);
+  });
+
   it("shows a rejection with its reason and allows a deliberate new attempt", async () => {
     const { service } = await renderWorkspace();
     useScenario(service, "explicit-rejection");
