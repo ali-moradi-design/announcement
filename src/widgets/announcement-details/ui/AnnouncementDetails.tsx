@@ -1,6 +1,7 @@
-import { useSelectedAnnouncement } from "@/entities/announcement";
+import { useAnnouncementStore, useSelectedAnnouncement } from "@/entities/announcement";
 import { usePublicationView } from "@/entities/publication";
 import type { IAnnouncement } from "@/shared/api";
+import { Skeleton } from "@/shared/ui";
 
 import { PublishButton, RetryPublishButton } from "@/features/publish-announcement";
 import { CheckStatusButton } from "@/features/refresh-publication";
@@ -43,8 +44,25 @@ const Details = ({ announcement }: { announcement: IAnnouncement }) => {
   );
 };
 
+const DetailsSkeleton = () => (
+  <div role="status" aria-label="Loading announcement" className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2" aria-hidden="true">
+      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-7 w-1/2" />
+    </div>
+    <div className="flex flex-col gap-2" aria-hidden="true">
+      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-6 w-full" />
+      <Skeleton className="h-6 w-3/4" />
+    </div>
+    <Skeleton className="h-36 w-full rounded-lg" />
+  </div>
+);
+
 export const AnnouncementDetails = () => {
   const announcement = useSelectedAnnouncement();
+  const loading = useAnnouncementStore((state) => state.status === "loading");
+  if (!announcement && loading) return <DetailsSkeleton />;
   if (!announcement) {
     return <p className="text-sm text-slate-500">Select an announcement to see its details.</p>;
   }

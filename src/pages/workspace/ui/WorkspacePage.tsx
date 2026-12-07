@@ -12,20 +12,25 @@ import { AnnouncementDetails } from "@/widgets/announcement-details";
 import { AnnouncementList } from "@/widgets/announcement-list";
 import { PublicationToasts } from "@/widgets/publication-toasts";
 
+/** Fixed-size indicator, so showing or hiding it never shifts the layout. */
+const HistorySyncIndicator = () => {
+  const { status } = usePublicationHistory();
+  return (
+    <p role="status" className="flex h-5 items-center gap-2 text-xs text-slate-600">
+      {status === "loading" && (
+        <>
+          <Spinner className="size-3" /> Syncing with the publishing service…
+        </>
+      )}
+    </p>
+  );
+};
+
 const HistoryBanner = ({ onRetry }: { onRetry: () => void }) => {
   const history = usePublicationHistory();
-  if (history.status === "ready") return null;
-
-  if (history.status === "loading") {
-    return (
-      <div
-        role="status"
-        className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600"
-      >
-        <Spinner className="size-3.5" /> Loading publication history from the service…
-      </div>
-    );
-  }
+  // Only a failure takes space in the layout: the short loading state is shown in the
+  // header instead, so the page does not jump when the history arrives.
+  if (history.status !== "failed") return null;
 
   return (
     <div
@@ -76,6 +81,7 @@ export const WorkspacePage = () => {
         <p className="text-sm text-slate-600">
           Choose a prepared announcement, publish it, and follow the result.
         </p>
+        <HistorySyncIndicator />
       </header>
 
       <HistoryBanner onRetry={retryHistoryNow} />
