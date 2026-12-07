@@ -324,6 +324,26 @@ describe("WorkspacePage", () => {
     expect(await operationsFor(service, "ann-101")).toHaveLength(1);
   });
 
+  it("keeps the load error visible while retrying, then shows the announcements", async () => {
+    const real = createAnnouncementMock();
+    const service: IAnnouncementService = {
+      ...real,
+      getAnnouncements: vi
+        .fn<IAnnouncementService["getAnnouncements"]>()
+        .mockRejectedValueOnce(new Error("Network down"))
+        .mockImplementation(() => real.getAnnouncements()),
+    };
+    await renderWorkspace(service);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Could not load announcements/);
+
+    await advance(790); // 1.04 s after the first failure: the automatic retry is in flight
+    expect(screen.getByRole("alert")).toHaveTextContent(/Retrying automatically/);
+    expect(screen.queryByRole("status", { name: "Loading announcements" })).not.toBeInTheDocument();
+
+    await advance(200);
+    expect(statusOf("ann-101")).toBe("Not published");
+  });
+
   it("restores the selected announcement after a refresh", async () => {
     const { unmount } = await renderWorkspace();
     select("ann-103");

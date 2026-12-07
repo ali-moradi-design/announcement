@@ -13,16 +13,25 @@ interface IRestoreControls {
   retryAnnouncementsNow: () => void;
 }
 
-/** Runs `task` until it succeeds, waiting longer after each failure. */
+/**
+ * Runs `task` until it succeeds, waiting longer after each failure. Only one run is in
+ * flight at a time, so at most one retry timer exists and `dispose` always clears it.
+ */
 const createRetryingTask = (task: () => Promise<boolean>) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
   let disposed = false;
+  let inFlight = false;
+  // Read through a function: `disposed` can change while `task` is awaited.
+  const isDisposed = () => disposed;
 
   const run = async (): Promise<void> => {
+    if (disposed || inFlight) return;
     clearTimeout(timer);
+    inFlight = true;
     const succeeded = await task();
-    if (disposed || succeeded) {
+    inFlight = false;
+    if (isDisposed() || succeeded) {
       failures = 0;
       return;
     }
@@ -36,7 +45,7 @@ const createRetryingTask = (task: () => Promise<boolean>) => {
       disposed = true;
       clearTimeout(timer);
     },
-    isDisposed: () => disposed,
+    isDisposed,
   };
 };
 
@@ -68,7 +77,10 @@ export const useRestoreWorkspace = (): IRestoreControls => {
     });
 
     const announcements = createRetryingTask(async () => {
-      useAnnouncementStore.getState().loadStarted();
+      // Keep a shown error visible while retrying instead of flashing the skeleton.
+      if (useAnnouncementStore.getState().status !== "failed") {
+        useAnnouncementStore.getState().loadStarted();
+      }
       try {
         const items = await service.getAnnouncements();
         if (!announcements.isDisposed()) useAnnouncementStore.getState().loaded(items);

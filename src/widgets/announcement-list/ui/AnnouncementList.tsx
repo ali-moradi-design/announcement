@@ -78,7 +78,10 @@ export const AnnouncementList = ({ onRetry, onSelected }: IAnnouncementListProps
         role="alert"
         className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600"
       >
-        <span>Could not load announcements{failure ? `: ${failure.message}` : "."}</span>
+        <span>
+          Could not load announcements{failure ? ` (${failure.message})` : ""}. Retrying
+          automatically.
+        </span>
         <Button size="sm" variant="secondary" onClick={onRetry}>
           Try again
         </Button>
