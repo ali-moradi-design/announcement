@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { PublicationOperation } from "@/shared/api";
+
+import { simulateReload } from "@/test/reload";
+
+import {
+  PUBLICATION_STORAGE_KEY,
+  resetPublicationStoreForTests,
+  usePublicationStore,
+} from "./store";
+
+const store = () => usePublicationStore.getState();
+
+const processing = (operationId: string, announcementId = "ann-101"): PublicationOperation => ({
+  operationId,
+  announcementId,
+  createdAt: "2026-01-01T00:00:00Z",
+  status: "processing",
+  version: 1,
+});
+
+const published = (operationId: string, announcementId = "ann-101"): PublicationOperation => ({
+  ...processing(operationId, announcementId),
+  status: "published",
+  version: 2,
+  publicationId: `pub-${operationId}`,
+  publishedAt: "2026-01-01T00:00:03Z",
+});
+
+const ready = () => {
+  store().historyLoaded(store().historyStarted(), []);
+};
+
+describe("publication store", () => {
+  beforeEach(() => {
+    resetPublicationStoreForTests();
+  });
+
+  it("does not allow publishing before the service history is loaded", () => {
+    expect(store().startAttempt("ann-101", "op-1")).toBe(false);
+    ready();
+    expect(store().startAttempt("ann-101", "op-1")).toBe(true);
+  });
+
+  it("persists the operation ID synchronously, before any request is sent", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    const saved = JSON.parse(sessionStorage.getItem(PUBLICATION_STORAGE_KEY) ?? "{}") as {
+      state: { attempts: Record<string, string[]> };
+    };
+    expect(saved.state.attempts).toEqual({ "ann-101": ["op-1"] });
+  });
+
+  it("refuses a second attempt while one is open (double click)", () => {
+    ready();
+    expect(store().startAttempt("ann-101", "op-1")).toBe(true);
+    expect(store().startAttempt("ann-101", "op-2")).toBe(false);
+    expect(store().attempts["ann-101"]).toEqual(["op-1"]);
+  });
+
+  it("keeps the newest snapshot when an older response arrives later", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    const publishSeq = store().publishStarted("op-1")!;
+    const checkSeq = store().checkStarted("op-1")!;
+    store().checkSettled("op-1", checkSeq, { ok: true, value: published("op-1") });
+    store().publishSettled("op-1", publishSeq, { ok: true, value: processing("op-1") });
+    expect(store().operations["op-1"]?.snapshot?.status).toBe("published");
+  });
+
+  it("does not let a failed status read erase a known outcome", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    const first = store().checkStarted("op-1")!;
+    store().checkSettled("op-1", first, { ok: true, value: published("op-1") });
+    const second = store().checkStarted("op-1")!;
+    store().checkSettled("op-1", second, {
+      ok: false,
+      failure: { code: "STATUS_UNAVAILABLE", message: "unavailable" },
+    });
+    const record = store().operations["op-1"]!;
+    expect(record.snapshot?.status).toBe("published");
+    expect(record.check.consecutiveFailures).toBe(1);
+  });
+
+  it("ignores answers that arrive after a reset", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    const seq = store().publishStarted("op-1")!;
+    const epoch = store().historyStarted();
+    store().resetAll();
+    store().publishSettled("op-1", seq, { ok: true, value: processing("op-1") });
+    expect(store().historyLoaded(epoch, [published("op-9")])).toBe(false);
+    expect(store().operations).toEqual({});
+  });
+
+  it("rebuilds attempts from the service history and flags IDs the service never received", () => {
+    ready();
+    store().startAttempt("ann-101", "op-local");
+    store().historyLoaded(store().historyStarted(), [published("op-a", "ann-102")]);
+    expect(store().attempts["ann-102"]).toEqual(["op-a"]);
+    expect(store().operations["op-a"]?.snapshot?.status).toBe("published");
+    expect(store().operations["op-local"]?.notRecorded).toBe(true);
+  });
+
+  it("restores only operation IDs after a refresh and re-reads their state", async () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    store().publishSettled("op-1", store().publishStarted("op-1")!, {
+      ok: true,
+      value: processing("op-1"),
+    });
+
+    await simulateReload();
+
+    expect(store().attempts).toEqual({ "ann-101": ["op-1"] });
+    expect(store().operations["op-1"]?.snapshot).toBeNull();
+    expect(store().history.status).toBe("loading");
+  });
+});

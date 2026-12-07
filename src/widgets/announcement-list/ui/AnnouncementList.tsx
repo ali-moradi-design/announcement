@@ -19,6 +19,7 @@ const AnnouncementListItem = ({ announcement, selected, onSelect }: IItemProps) 
       <button
         type="button"
         aria-current={selected ? "true" : undefined}
+        aria-labelledby={`${announcement.id}-title ${announcement.id}-status`}
         onClick={() => {
           onSelect(announcement.id);
         }}
@@ -31,8 +32,12 @@ const AnnouncementListItem = ({ announcement, selected, onSelect }: IItemProps) 
         )}
       >
         <span className="flex items-start justify-between gap-3">
-          <span className="font-medium text-slate-900">{announcement.title}</span>
-          <PublicationStatusBadge phase={phase} />
+          <span id={`${announcement.id}-title`} className="font-medium text-slate-900">
+            {announcement.title}
+          </span>
+          <span id={`${announcement.id}-status`}>
+            <PublicationStatusBadge phase={phase} />
+          </span>
         </span>
         <span className="line-clamp-2 text-sm text-slate-600">{announcement.body}</span>
         <span className="font-mono text-xs text-slate-400">{announcement.id}</span>

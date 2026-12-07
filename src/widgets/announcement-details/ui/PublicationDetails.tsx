@@ -62,9 +62,15 @@ const PhaseExplanation = ({ view }: { view: IPublicationView }) => {
         ) : (
           <>
             <p>
-              {publish.failure?.message ?? check.failure?.message ?? "No reply was received."} The
-              service may still have accepted the request.
+              {publish.failure?.message ?? "No reply was received."} The service may still have
+              accepted the request.
             </p>
+            {check.status === "failed" && (
+              <p className="mt-2">
+                The latest status check failed too ({check.failure?.message ?? "unknown error"}).
+                That is a temporary communication problem, not a rejection.
+              </p>
+            )}
             <p className="mt-2">
               The workspace keeps checking automatically (next check around{" "}
               {formatTime(nextCheckAt(current))}). You can also check now, or resend the same
