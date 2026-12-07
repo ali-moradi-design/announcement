@@ -1,0 +1,12 @@
+[
+  {
+    "name": "JavaScript (app + React)",
+    "path": "dist/assets/index-*.js",
+    "limit": "100 kB"
+  },
+  {
+    "name": "CSS",
+    "path": "dist/assets/index-*.css",
+    "limit": "8 kB"
+  }
+]

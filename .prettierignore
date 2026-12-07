@@ -1,0 +1,12 @@
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+# The supplied mocks are kept unchanged.
+src/shared/api/mocks
+# Written by the interviewers.
+TASK.md
+.lighthouseci
+.analyze
