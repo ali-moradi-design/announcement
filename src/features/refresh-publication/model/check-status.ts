@@ -1,5 +1,9 @@
 import { usePublicationStore } from "@/entities/publication";
-import { describeRequestFailure, type IAnnouncementService } from "@/shared/api";
+import {
+  describeRequestFailure,
+  type IAnnouncementService,
+  InvalidResponseError,
+} from "@/shared/api";
 
 /** Reads one operation's status. A failed read never changes the publication outcome. */
 export const checkPublicationStatus = async (
@@ -11,6 +15,12 @@ export const checkPublicationStatus = async (
 
   try {
     const snapshot = await service.getStatus(operationId);
+    const record = usePublicationStore.getState().operations[operationId];
+    // `getStatus` takes only the operation ID, so the announcement is checked here: an
+    // answer about another announcement is unusable and must back off, not poll forever.
+    if (snapshot && record && snapshot.announcementId !== record.announcementId) {
+      throw new InvalidResponseError("getStatus", []);
+    }
     usePublicationStore.getState().checkSettled(operationId, seq, { ok: true, value: snapshot });
   } catch (error) {
     usePublicationStore

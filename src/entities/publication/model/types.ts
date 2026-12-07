@@ -16,6 +16,8 @@ export interface IStatusCheckState {
   failure: IRequestFailure | null;
   seq: number;
   settledAt: number | null;
+  /** When a status read last succeeded: what "Last checked" means to the user. */
+  succeededAt: number | null;
   /** Consecutive failed status reads; drives the polling backoff. */
   consecutiveFailures: number;
 }

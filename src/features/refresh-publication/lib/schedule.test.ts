@@ -11,7 +11,14 @@ const record = (overrides: Partial<IOperationRecord> = {}): IOperationRecord => 
   notRecorded: false,
   trackedAt: 1_000,
   publish: { status: "idle", failure: null, seq: 0, startedAt: null, settledAt: null },
-  check: { status: "idle", failure: null, seq: 0, settledAt: null, consecutiveFailures: 0 },
+  check: {
+    status: "idle",
+    failure: null,
+    seq: 0,
+    settledAt: null,
+    succeededAt: null,
+    consecutiveFailures: 0,
+  },
   ...overrides,
 });
 
@@ -49,6 +56,7 @@ describe("status polling schedule", () => {
           failure: null,
           seq: failures,
           settledAt: 10_000,
+          succeededAt: null,
           consecutiveFailures: failures,
         },
       });
@@ -59,7 +67,14 @@ describe("status polling schedule", () => {
 
   it("never starts a second read while one is in flight", () => {
     const pending = record({
-      check: { status: "pending", failure: null, seq: 1, settledAt: null, consecutiveFailures: 0 },
+      check: {
+        status: "pending",
+        failure: null,
+        seq: 1,
+        settledAt: null,
+        succeededAt: null,
+        consecutiveFailures: 0,
+      },
     });
     expect(isCheckDue(pending, Number.MAX_SAFE_INTEGER)).toBe(false);
   });

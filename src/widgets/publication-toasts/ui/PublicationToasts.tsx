@@ -51,7 +51,7 @@ interface IToastItemProps {
   onDismiss: () => void;
 }
 
-/** One notification. Its own timer starts when it becomes visible. */
+/** One notification. Its timer starts when it becomes visible, and again when it changes. */
 const ToastItem = ({ toast, onView, onDismiss }: IToastItemProps) => {
   const dismissRef = useRef(onDismiss);
   useEffect(() => {
@@ -64,7 +64,7 @@ const ToastItem = ({ toast, onView, onDismiss }: IToastItemProps) => {
     return () => {
       clearTimeout(timer);
     };
-  }, []);
+  }, [toast.kind]);
 
   return (
     <div
@@ -128,8 +128,15 @@ export const PublicationToasts = ({ onView }: IPublicationToastsProps) => {
       // announcement is kept, so the queue is bounded by the number of announcements.
       if (fresh.length > 0) {
         setToasts((current) => {
-          const replaced = new Set(fresh.map((toast) => toast.announcementId));
-          return [...current.filter((toast) => !replaced.has(toast.announcementId)), ...fresh];
+          const next = [...current];
+          for (const toast of fresh) {
+            const index = next.findIndex((item) => item.announcementId === toast.announcementId);
+            const existing = next[index];
+            // Updated in place, keeping its id: the element (and any focus in it) survives.
+            if (existing) next[index] = { ...toast, id: existing.id };
+            else next.push(toast);
+          }
+          return next;
         });
       }
     });

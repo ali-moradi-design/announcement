@@ -26,7 +26,7 @@ const toDisplayModel = ({ phase, current, attempts }: IPublicationView) => ({
   publishFailure: current?.publish.failure ?? null,
   checkFailed: current?.check.status === "failed",
   checkFailure: current?.check.failure ?? null,
-  lastCheckedAt: current?.check.settledAt ?? null,
+  lastCheckedAt: current?.check.succeededAt ?? null,
   followingUp: current ? needsFollowUp(current) : false,
   // Serialised so an unchanged history compares equal; JSON keeps any ID intact.
   earlierAttempts: JSON.stringify(

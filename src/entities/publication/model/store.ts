@@ -68,7 +68,14 @@ const createRecord = (operationId: string, announcementId: string): IOperationRe
   notRecorded: false,
   trackedAt: Date.now(),
   publish: { status: "idle", failure: null, seq: 0, startedAt: null, settledAt: null },
-  check: { status: "idle", failure: null, seq: 0, settledAt: null, consecutiveFailures: 0 },
+  check: {
+    status: "idle",
+    failure: null,
+    seq: 0,
+    settledAt: null,
+    succeededAt: null,
+    consecutiveFailures: 0,
+  },
 });
 
 const withSnapshot = (
@@ -200,6 +207,7 @@ export const usePublicationStore = create<PublicationStore>()(
                 status: result.ok ? "idle" : "failed",
                 failure: result.ok ? null : result.failure,
                 settledAt: Date.now(),
+                succeededAt: result.ok ? Date.now() : next.check.succeededAt,
                 consecutiveFailures: result.ok ? 0 : next.check.consecutiveFailures + 1,
               },
             };
@@ -225,9 +233,11 @@ export const usePublicationStore = create<PublicationStore>()(
           const listed = new Set<string>();
           for (const snapshot of snapshots) {
             listed.add(snapshot.operationId);
-            const record =
-              operations[snapshot.operationId] ??
-              createRecord(snapshot.operationId, snapshot.announcementId);
+            const known = operations[snapshot.operationId];
+            // Tracked locally for another announcement: the snapshot is not about that
+            // attempt, and filing the ID under a second announcement would duplicate it.
+            if (known && known.announcementId !== snapshot.announcementId) continue;
+            const record = known ?? createRecord(snapshot.operationId, snapshot.announcementId);
             operations[snapshot.operationId] = withSnapshot(record, snapshot);
             const ids = (attempts[snapshot.announcementId] ??= []);
             if (!ids.includes(snapshot.operationId)) ids.push(snapshot.operationId);

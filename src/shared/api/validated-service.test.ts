@@ -82,6 +82,13 @@ describe("withResponseValidation", () => {
     ).rejects.toBeInstanceOf(InvalidResponseError);
   });
 
+  it("rejects announcement lists with duplicate IDs", async () => {
+    const item = { id: "ann-101", title: "T", body: "B" };
+    await expect(
+      withResponseValidation(serviceReturning([item, item])).getAnnouncements(),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
   it("rejects malformed announcement lists", async () => {
     await expect(
       withResponseValidation(serviceReturning([{ id: "ann-101", title: 7 }])).getAnnouncements(),

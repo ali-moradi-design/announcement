@@ -50,7 +50,14 @@ export const operationSchema = z.discriminatedUnion("status", [
   }),
 ]);
 
-export const announcementListSchema = z.array(announcementSchema);
+export const announcementListSchema = z
+  .array(announcementSchema)
+  .check(
+    z.refine(
+      (items) => new Set(items.map((item) => item.id)).size === items.length,
+      "Announcement IDs must be unique",
+    ),
+  );
 export const operationListSchema = z.array(operationSchema);
 export const statusSchema = z.nullable(operationSchema);
 

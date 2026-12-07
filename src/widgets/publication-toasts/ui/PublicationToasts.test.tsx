@@ -84,6 +84,25 @@ describe("PublicationToasts", () => {
     expect(visible()).toEqual(["“a” was published."]);
   });
 
+  it("updates a notification in place, so keyboard focus inside it survives", () => {
+    submit("a");
+    act(() => {
+      store().publishSettled("op-a", 1, {
+        ok: false,
+        failure: { code: "RESPONSE_LOST", message: "Lost." },
+      });
+    });
+    const dismiss = screen.getByRole("button", { name: "Dismiss notification about a" });
+    dismiss.focus();
+
+    act(() => {
+      const seq = store().checkStarted("op-a")!;
+      store().checkSettled("op-a", seq, { ok: true, value: published("a") });
+    });
+    expect(visible()).toEqual(["“a” was published."]);
+    expect(document.activeElement).toBe(dismiss);
+  });
+
   it("dismisses each notification 8 seconds after it appeared", () => {
     submit("a", "b");
     complete("a");

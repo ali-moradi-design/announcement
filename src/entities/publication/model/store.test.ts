@@ -170,6 +170,22 @@ describe("publication store: operations the service did not record", () => {
   });
 });
 
+describe("history and foreign snapshots", () => {
+  beforeEach(() => {
+    resetPublicationStoreForTests();
+  });
+
+  it("does not file a tracked ID under a second announcement", () => {
+    ready();
+    store().startAttempt("ann-101", "op-1");
+    store().historyLoaded(store().historyStarted(), [processing("op-1", "ann-102")]);
+    expect(store().attempts).toEqual({ "ann-101": ["op-1"] });
+    expect(store().operations["op-1"]?.snapshot).toBeNull();
+    // The service knows the ID, so it must not be offered as a safe resend.
+    expect(store().operations["op-1"]?.notRecorded).toBe(false);
+  });
+});
+
 describe("restoring persisted attempts", () => {
   const restoreFrom = async (raw: string) => {
     resetPublicationStoreForTests();

@@ -15,7 +15,14 @@ const record = (
   notRecorded: false,
   trackedAt: 0,
   publish: { status: "idle", failure: null, seq: 0, startedAt: null, settledAt: null },
-  check: { status: "idle", failure: null, seq: 0, settledAt: null, consecutiveFailures: 0 },
+  check: {
+    status: "idle",
+    failure: null,
+    seq: 0,
+    settledAt: null,
+    succeededAt: null,
+    consecutiveFailures: 0,
+  },
   ...overrides,
 });
 
