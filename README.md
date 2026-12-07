@@ -208,7 +208,10 @@ sequenceDiagram
 | Request failed / unknown | **Outcome unknown**         | Check status now, Resend same request |
 
 When the latest status read failed while an operation is processing, the panel keeps
-**Processing** and adds a warning with the next automatic retry time.
+**Processing** and adds a warning that it is retrying automatically. Two more labels cover
+loading: **Restoring** while the service history is being read after a refresh, and
+**Status unavailable** for announcements without known attempts while that read keeps
+failing (nothing can be said about them until it succeeds).
 
 ### Getting updates
 
@@ -225,7 +228,8 @@ checked immediately when the tab becomes visible again.
 - Each list item shows its own live status, independent of the selection.
 - Outcomes of announcements that are **not** selected (published, rejected, unanswered
   request) appear as short notifications in a persistent `aria-live` region, with a **View**
-  action. The selected announcement announces changes in its own panel instead.
+  action. Each notification stays for 8 s; more than three wait in a queue rather than being
+  dropped. The selected announcement announces changes in its own panel instead.
 - On narrow screens, selecting an announcement scrolls its details into view and moves
   focus there.
 - An app-level error boundary replaces a crash with a safe **Reload** option.
@@ -238,7 +242,8 @@ both with backoff. The persisted operation IDs are merged with the service's lis
 - Operations the service lists get their snapshot and are followed until terminal.
 - An ID we persisted but the service does not list was never received (or the simulator was
   reset). It is shown as **Outcome unknown**, with an explanation that resending is safe.
-  Nothing is sent automatically.
+  Nothing is sent automatically. Once resent, it is followed like any other attempt, even if
+  the reply to the resend is lost too.
 - Operations the service lists that we did not know about are adopted too.
 
 If `listOperations()` fails (e.g. `STATUS_UNAVAILABLE`), a banner says so, new publications
