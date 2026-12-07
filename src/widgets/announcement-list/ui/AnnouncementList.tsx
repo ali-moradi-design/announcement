@@ -1,3 +1,5 @@
+import { useShallow } from "zustand/react/shallow";
+
 import { useAnnouncementStore } from "@/entities/announcement";
 import { PublicationStatusBadge, usePublicationView } from "@/entities/publication";
 import type { IAnnouncement } from "@/shared/api";
@@ -56,7 +58,15 @@ interface IAnnouncementListProps {
 }
 
 export const AnnouncementList = ({ onRetry, onSelected }: IAnnouncementListProps) => {
-  const { items, status, failure, selectedId, select } = useAnnouncementStore();
+  const { items, status, failure, selectedId, select } = useAnnouncementStore(
+    useShallow((state) => ({
+      items: state.items,
+      status: state.status,
+      failure: state.failure,
+      selectedId: state.selectedId,
+      select: state.select,
+    })),
+  );
   const handleSelect = (id: string) => {
     select(id);
     onSelected?.(id);
