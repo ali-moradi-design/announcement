@@ -10,4 +10,6 @@ const randomToken = (): string => {
  * stored before the request is sent, and reused for every retry of that attempt.
  */
 export const createOperationId = (announcementId: string): string =>
-  `op-${announcementId}-${randomToken()}`.slice(0, 100);
+  // The service allows 100 characters. Shorten the readable announcement part, never
+  // the random token, so IDs stay unique however long the announcement ID is.
+  `op-${announcementId.slice(0, 40)}-${randomToken()}`;

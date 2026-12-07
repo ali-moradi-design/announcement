@@ -10,6 +10,13 @@ describe("createOperationId", () => {
     expect(createOperationId("ann-101")).not.toBe(first);
   });
 
+  it("stays unique and within the limit for long announcement IDs", () => {
+    const longId = "a".repeat(100);
+    const first = createOperationId(longId);
+    expect(first.length).toBeLessThanOrEqual(100);
+    expect(createOperationId(longId)).not.toBe(first);
+  });
+
   it("still works where crypto.randomUUID is unavailable", () => {
     const original = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
     Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
