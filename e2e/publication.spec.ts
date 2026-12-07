@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "@playwright/test";
 
 const MOCK_STORAGE_KEY = "announcement-workspace:mock-service:v1";
 
@@ -85,4 +85,18 @@ test("follows several announcements at once, out of order", async ({ page }) => 
     timeout: 15_000,
   });
   await expect(item(page, "Support Hours Update")).toHaveAccessibleName(/Published/);
+});
+
+test.describe("on a phone", () => {
+  // Device settings without `defaultBrowserType`, which cannot change inside a file.
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["Pixel 7"];
+  test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+  test("picking an announcement reveals its details", async ({ page }) => {
+    await item(page, "Support Hours Update").click();
+    const details = page.getByRole("region", { name: "Announcement details" });
+    await expect(details).toBeFocused();
+    await expect(details).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "Support Hours Update" })).toBeInViewport();
+  });
 });

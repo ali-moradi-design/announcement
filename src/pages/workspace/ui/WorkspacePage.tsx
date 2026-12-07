@@ -1,4 +1,7 @@
+import { useRef } from "react";
+
 import { usePublicationHistory } from "@/entities/publication";
+import { isNarrowViewport, prefersReducedMotion } from "@/shared/lib";
 import { Button, Spinner } from "@/shared/ui";
 
 import { usePublicationPolling } from "@/features/refresh-publication";
@@ -43,6 +46,19 @@ const HistoryBanner = ({ onRetry }: { onRetry: () => void }) => {
 export const WorkspacePage = () => {
   const { retryHistoryNow, retryAnnouncementsNow } = useRestoreWorkspace();
   usePublicationPolling();
+  const detailsRef = useRef<HTMLDivElement>(null);
+
+  // On narrow screens the details sit below the list, so picking an announcement
+  // would otherwise look like nothing happened. Reveal the details and move focus there.
+  const revealDetails = () => {
+    const details = detailsRef.current;
+    if (!details || !isNarrowViewport()) return;
+    details.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "start",
+    });
+    details.focus({ preventScroll: true });
+  };
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
@@ -58,8 +74,14 @@ export const WorkspacePage = () => {
       <HistoryBanner onRetry={retryHistoryNow} />
 
       <main className="grid flex-1 items-start gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <AnnouncementList onRetry={retryAnnouncementsNow} />
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <AnnouncementList onRetry={retryAnnouncementsNow} onSelected={revealDetails} />
+        <div
+          ref={detailsRef}
+          role="region"
+          tabIndex={-1}
+          aria-label="Announcement details"
+          className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm focus:outline-none"
+        >
           <AnnouncementDetails />
         </div>
       </main>

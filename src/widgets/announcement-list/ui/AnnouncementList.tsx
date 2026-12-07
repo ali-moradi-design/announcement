@@ -46,8 +46,18 @@ const AnnouncementListItem = ({ announcement, selected, onSelect }: IItemProps) 
   );
 };
 
-export const AnnouncementList = ({ onRetry }: { onRetry: () => void }) => {
+interface IAnnouncementListProps {
+  onRetry: () => void;
+  /** Called after the user picks an announcement, e.g. to reveal its details. */
+  onSelected?: (id: string) => void;
+}
+
+export const AnnouncementList = ({ onRetry, onSelected }: IAnnouncementListProps) => {
   const { items, status, failure, selectedId, select } = useAnnouncementStore();
+  const handleSelect = (id: string) => {
+    select(id);
+    onSelected?.(id);
+  };
 
   if (items.length === 0) {
     return (
@@ -76,7 +86,7 @@ export const AnnouncementList = ({ onRetry }: { onRetry: () => void }) => {
             key={announcement.id}
             announcement={announcement}
             selected={announcement.id === selectedId}
-            onSelect={select}
+            onSelect={handleSelect}
           />
         ))}
       </ul>
