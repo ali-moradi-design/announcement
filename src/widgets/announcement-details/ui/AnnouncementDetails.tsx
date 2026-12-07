@@ -12,7 +12,7 @@ const Details = ({ announcement }: { announcement: IAnnouncement }) => {
   return (
     <article aria-labelledby="announcement-title" className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="font-mono text-xs text-slate-400">{announcement.id}</p>
+        <p className="font-mono text-xs text-slate-500">{announcement.id}</p>
         <h2 id="announcement-title" className="text-xl font-semibold text-slate-900">
           {announcement.title}
         </h2>

@@ -40,7 +40,7 @@ const AnnouncementListItem = ({ announcement, selected, onSelect }: IItemProps) 
           </span>
         </span>
         <span className="line-clamp-2 text-sm text-slate-600">{announcement.body}</span>
-        <span className="font-mono text-xs text-slate-400">{announcement.id}</span>
+        <span className="font-mono text-xs text-slate-500">{announcement.id}</span>
       </button>
     </li>
   );
